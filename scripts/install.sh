@@ -75,7 +75,8 @@ else
     echo "# NoteBox 服务端配置（由 install.sh 生成）"
     echo "NOTEBOX_PORT=${PORT:-8787}"
     echo "NOTEBOX_TOKEN_TTL=2592000"
-    echo "NOTEBOX_CORS_ORIGINS=*"
+    # 必须加引号：否则 source 时 * 会被 shell 展开成目录文件列表
+    echo 'NOTEBOX_CORS_ORIGINS="*"'
     echo "NOTEBOX_SECRET=$SECRET"
     echo "NOTEBOX_ADMIN_TOKEN=$ADMIN"
   } > "$ENV_FILE"
