@@ -48,9 +48,10 @@ if [[ -d "$REPO_ROOT/.git" ]] && command -v git >/dev/null 2>&1; then
   OLD_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "")
   if git remote get-url origin >/dev/null 2>&1; then
     info "拉取最新代码…"
-    git fetch --all --tags --prune
-    if git checkout -q "$(git rev-parse --abbrev-ref HEAD)"; then
-      git pull --ff-only || warn "无法快进合并，已保留当前代码继续执行更新"
+    if ! git fetch --all --tags --prune; then
+      warn "拉取失败（网络或远程不可达），继续使用本地代码执行更新"
+    elif ! git pull --ff-only; then
+      warn "无法快进合并，已保留当前代码继续执行更新"
     fi
     NEW_COMMIT=$(git rev-parse --short HEAD)
     if [[ "$OLD_COMMIT" == "$NEW_COMMIT" ]]; then
