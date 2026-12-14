@@ -58,6 +58,9 @@ jobs:
   docker:
     name: 构建镜像
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # 推送到 ghcr.io 需要
     steps:
       - uses: actions/checkout@v4
 
