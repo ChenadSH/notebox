@@ -10,6 +10,7 @@ export const DEFAULT_CONFIG = {
   username: '',
   autoSync: false,
   lastSyncAt: 0,
+  lastSyncCursor: 0,
   lastSyncResult: '',
   lastSyncError: '',
 };
@@ -135,12 +136,12 @@ export async function deleteNoteRemote(id) {
 }
 
 /** 上传图片附件 */
-export async function pushAsset(asset) {
+export async function pushAsset(asset, noteId = '') {
   const cfg = await getConfig();
   const form = new FormData();
   const ext = (asset.name || 'image').split('.').pop();
   form.append('file', asset.blob, `${asset.id}.${ext}`);
-  form.append('noteId', asset.noteId || '');
+  form.append('noteId', noteId || asset.noteId || '');
   form.append('name', asset.name || 'image');
   form.append('assetId', asset.id);
   const res = await fetch(`${cfg.server}/api/assets`, {
@@ -152,9 +153,9 @@ export async function pushAsset(asset) {
   return res.json();
 }
 
-/** 拉取变更 */
-export async function pullChanges(since = 0) {
-  return request(`/api/sync?since=${encodeURIComponent(since)}`);
+/** 拉取变更（cursor 为服务端单调序号，不能用时间戳） */
+export async function pullChanges(cursor = 0) {
+  return request(`/api/sync?cursor=${encodeURIComponent(cursor)}`);
 }
 
 /** 下载附件二进制 */

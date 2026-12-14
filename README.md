@@ -138,9 +138,12 @@ bash scripts/install.sh          # Windows 双击 scripts\install.bat
 自建服务端 + 扩展内置同步：
 
 - **冲突策略**：按 `updatedAt` 后写覆盖（Last-Write-Wins）
+- **增量游标**：服务端分配单调序号，笔记与附件共用一个游标（不用时间戳，避免跨设备时钟偏差）
 - **删除同步**：删除会以墓碑形式下发到其他设备
-- **附件同步**：图片单独走二进制通道，按需下载
+- **附件同步**：图片单独走二进制通道，按需下载；本地数据被清空后会自动全量拉回
 - **离线优先**：断网时照常记录，联网后再点同步
+
+> 同步链路已通过双设备真实浏览器验证：A 建笔记 → B 拉取 → A 删除 → B 同步后同样删除。
 
 ---
 
@@ -177,6 +180,8 @@ docker compose down
 | `NOTEBOX_CORS_ORIGINS` | `*` | 允许的跨域来源 |
 | `NOTEBOX_SECRET` | 自动生成 | 令牌签名密钥，留空自动写入数据库 |
 | `NOTEBOX_ADMIN_TOKEN` | 空 | 设置后可用 `X-Admin-Token` 请求头注册多用户 / 调用管理接口 |
+| `PYTHON_IMAGE` | `python:3.12-slim` | 基础镜像。国内网络建议改镜像源，如 `docker.m.daocloud.io/library/python:3.12-slim` |
+| `PIP_INDEX_URL` | 空 | pip 源。国内可填 `https://pypi.tuna.tsinghua.edu.cn/simple` |
 
 ---
 

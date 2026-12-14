@@ -33,9 +33,37 @@ Windows 用户运行 `scripts\install.bat` 即可。
 
 ---
 
-## 三、局域网 / 公网部署
+## 三、国内网络：镜像源加速
 
-### 3.1 局域网
+Docker Hub 在国内经常连不上（`EOF` / 超时），pip 也可能很慢。
+在 `.env` 里改两行即可，无需改代码：
+
+```bash
+# .env
+PYTHON_IMAGE=docker.m.daocloud.io/library/python:3.12-slim
+PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+改完重新构建：
+
+```bash
+docker compose build --no-cache
+docker compose up -d
+```
+
+也可以给 Docker 配全局镜像加速（`Settings → Docker Engine`）：
+
+```json
+{
+  "registry-mirrors": ["https://docker.m.daocloud.io"]
+}
+```
+
+---
+
+## 四、局域网 / 公网部署
+
+### 4.1 局域网
 
 服务端默认监听容器内 `0.0.0.0:8787`，通过 compose 的端口映射暴露到宿主机。
 让同一局域网的设备访问 `http://<宿主机内网IP>:8787`。
@@ -51,7 +79,7 @@ ipconfig getifaddr en0
 ipconfig
 ```
 
-### 3.2 公网 + HTTPS（推荐）
+### 4.2 公网 + HTTPS（推荐）
 
 服务端本身只提供 HTTP，请用 Nginx / Caddy 反向代理并配置证书：
 
@@ -85,14 +113,14 @@ notes.example.com {
 }
 ```
 
-### 3.3 云服务器
+### 4.3 云服务器
 
 在云主机上装 Docker 后照常执行 `bash scripts/install.sh`。
 安全组需放行 `8787`（或你的反代端口）。
 
 ---
 
-## 四、数据与备份
+## 五、数据与备份
 
 所有服务端数据都在 `./data` 目录：
 
@@ -123,7 +151,7 @@ cp data/backup.db backups/notebox-$(date +%F).db
 
 ---
 
-## 五、升级
+## 六、升级
 
 ```bash
 bash scripts/update.sh      # Linux / macOS / Git Bash
@@ -143,7 +171,7 @@ docker compose up -d --build
 
 ---
 
-## 六、多用户
+## 七、多用户
 
 默认第一个注册的账号即管理员。若需多用户：
 
@@ -162,7 +190,7 @@ curl -X POST http://127.0.0.1:8787/api/auth/register \
 
 ---
 
-## 七、监控与日志
+## 八、监控与日志
 
 ```bash
 docker compose ps                    # 状态与健康检查
@@ -176,7 +204,7 @@ compose 已配置日志轮转：单文件 10MB，最多保留 3 个。
 
 ---
 
-## 八、常见问题
+## 九、常见问题
 
 **容器起不来：端口被占用**
 改 `.env` 的 `NOTEBOX_PORT`（如 9090），然后 `docker compose up -d`。
@@ -197,7 +225,7 @@ compose 已配置日志轮转：单文件 10MB，最多保留 3 个。
 
 ---
 
-## 九、卸载
+## 十、卸载
 
 ```bash
 bash scripts/uninstall.sh            # 停容器，保留数据

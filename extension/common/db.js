@@ -147,6 +147,19 @@ export async function setKV(key, value) {
   return value;
 }
 
+/** 按前缀读取 kv（如同步删除标记 deleted:*） */
+export async function getKVByPrefix(prefix) {
+  const db = await openDB();
+  const rows = await wrap(tx(db, 'kv', 'readonly').getAll());
+  return rows.filter((r) => String(r.key).startsWith(prefix)).map((r) => r.value);
+}
+
+/** 删除 kv */
+export async function deleteKV(key) {
+  const db = await openDB();
+  await wrap(tx(db, 'kv', 'readwrite').delete(key));
+}
+
 /** 清空全部数据（选项页「危险操作」使用） */
 export async function wipeAll() {
   const db = await openDB();

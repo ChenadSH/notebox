@@ -73,6 +73,10 @@ else
   ADMIN=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
   {
     echo "# NoteBox 服务端配置（由 install.sh 生成）"
+    echo "# 基础镜像：国内网络建议改成 docker.m.daocloud.io/library/python:3.12-slim"
+    echo "PYTHON_IMAGE=${PYTHON_IMAGE:-python:3.12-slim}"
+    echo "# pip 源：国内可填 https://pypi.tuna.tsinghua.edu.cn/simple"
+    echo "PIP_INDEX_URL=${PIP_INDEX_URL:-}"
     echo "NOTEBOX_PORT=${PORT:-8787}"
     echo "NOTEBOX_TOKEN_TTL=2592000"
     # 必须加引号：否则 source 时 * 会被 shell 展开成目录文件列表
@@ -92,6 +96,14 @@ set +a
 SERVER_PORT="${NOTEBOX_PORT:-8787}"
 
 mkdir -p "$REPO_ROOT/data"
+
+# 端口占用预检（避免 Docker 抛出难懂的 "port is already allocated"）
+if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${SERVER_PORT}\$"; then
+  fail "端口 ${SERVER_PORT} 已被占用。请修改 .env 里的 NOTEBOX_PORT 后重试（例：NOTEBOX_PORT=8899）"
+fi
+if command -v netstat >/dev/null 2>&1 && netstat -ano 2>/dev/null | grep -qE "[:.]${SERVER_PORT} +.*LISTENING"; then
+  fail "端口 ${SERVER_PORT} 已被占用。请修改 .env 里的 NOTEBOX_PORT 后重试（例：NOTEBOX_PORT=8899）"
+fi
 
 # ------------------------------------------------------------ 4. 构建并启动
 info "构建镜像（首次可能需要几分钟）…"

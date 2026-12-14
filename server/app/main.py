@@ -257,13 +257,14 @@ def upsert_note(payload: dict, user: dict = Depends(current_user)) -> dict:
     if not isinstance(tags, list):
         tags = []
     rev = secrets.token_hex(6)
+    seq = db.next_seq(user["id"], "notes")
     conn = db.get_conn()
     with db._write_lock:
         conn.execute(
             """
             INSERT INTO notes(id, user_id, title, type, content, url, folder, tags, starred,
-                              cover_asset_id, created_at, updated_at, deleted, rev)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                              cover_asset_id, created_at, updated_at, deleted, rev, seq)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
                 type = excluded.type,
@@ -275,7 +276,8 @@ def upsert_note(payload: dict, user: dict = Depends(current_user)) -> dict:
                 cover_asset_id = excluded.cover_asset_id,
                 updated_at = excluded.updated_at,
                 deleted = excluded.deleted,
-                rev = excluded.rev
+                rev = excluded.rev,
+                seq = excluded.seq
             WHERE notes.user_id = excluded.user_id
               AND excluded.updated_at >= notes.updated_at
             """,
@@ -294,22 +296,24 @@ def upsert_note(payload: dict, user: dict = Depends(current_user)) -> dict:
                 updated_at,
                 1 if payload.get("deleted") else 0,
                 rev,
+                seq,
             ),
         )
         conn.commit()
-    return {"ok": True, "id": note_id, "rev": rev, "serverTime": db.now_ms()}
+    return {"ok": True, "id": note_id, "rev": rev, "seq": seq, "serverTime": db.now_ms()}
 
 
 @app.delete("/api/notes/{note_id}")
 def delete_note(note_id: str, user: dict = Depends(current_user)) -> dict:
     conn = db.get_conn()
+    seq = db.next_seq(user["id"], "notes")
     with db._write_lock:
         conn.execute(
-            "UPDATE notes SET deleted = 1, updated_at = ? WHERE id = ? AND user_id = ?",
-            (db.now_ms(), note_id, user["id"]),
+            "UPDATE notes SET deleted = 1, updated_at = ?, seq = ? WHERE id = ? AND user_id = ?",
+            (db.now_ms(), seq, note_id, user["id"]),
         )
         conn.commit()
-    return {"ok": True, "deleted": note_id}
+    return {"ok": True, "deleted": note_id, "seq": seq}
 
 
 # ---------------------------------------------------------------- 附件
@@ -329,19 +333,21 @@ async def upload_asset(
     asset_id = (assetId or "").strip() or secrets.token_hex(12)
     mime = file.content_type or "application/octet-stream"
     ts = db.now_ms()
+    seq = db.next_seq(user["id"], "assets")
     conn = db.get_conn()
     with db._write_lock:
         conn.execute(
             """
-            INSERT INTO assets(id, user_id, note_id, name, mime, size, data, created_at, updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?)
+            INSERT INTO assets(id, user_id, note_id, name, mime, size, data, created_at, updated_at, seq)
+            VALUES(?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET
                 note_id = excluded.note_id,
                 name = excluded.name,
                 mime = excluded.mime,
                 size = excluded.size,
                 data = excluded.data,
-                updated_at = excluded.updated_at
+                updated_at = excluded.updated_at,
+                seq = excluded.seq
             WHERE assets.user_id = excluded.user_id
             """,
             (
@@ -354,10 +360,11 @@ async def upload_asset(
                 data,
                 ts,
                 ts,
+                seq,
             ),
         )
         conn.commit()
-    return {"id": asset_id, "url": f"/api/assets/{asset_id}", "size": len(data)}
+    return {"id": asset_id, "url": f"/api/assets/{asset_id}", "size": len(data), "seq": seq}
 
 
 @app.get("/api/assets/{asset_id}")
@@ -387,16 +394,26 @@ def delete_asset(asset_id: str, user: dict = Depends(current_user)) -> dict:
 
 
 @app.get("/api/sync")
-def sync(since: int = 0, user: dict = Depends(current_user)) -> dict:
+def sync(since: int = 0, cursor: int = 0, user: dict = Depends(current_user)) -> dict:
+    """增量同步。
+
+    游标使用服务端分配的单调序号 seq（而非时间戳）：
+    客户端的 updatedAt 属于客户端时钟域，与服务端时间不同源，
+    用时间戳做增量条件会导致笔记永远早于游标而无法拉回。
+    """
+    after = max(cursor, since)
     conn = db.get_conn()
+
     rows = conn.execute(
-        "SELECT * FROM notes WHERE user_id = ? AND updated_at >= ? ORDER BY updated_at ASC",
-        (user["id"], since),
+        "SELECT * FROM notes WHERE user_id = ? AND seq > ? ORDER BY seq ASC",
+        (user["id"], after),
     ).fetchall()
 
     notes = []
     deleted_ids = []
+    max_seq = after
     for row in rows:
+        max_seq = max(max_seq, int(row["seq"]))
         if row["deleted"]:
             deleted_ids.append(row["id"])
             continue
@@ -404,10 +421,13 @@ def sync(since: int = 0, user: dict = Depends(current_user)) -> dict:
         notes.append(note)
 
     asset_rows = conn.execute(
-        "SELECT * FROM assets WHERE user_id = ? AND updated_at >= ? ORDER BY created_at",
-        (user["id"], since),
+        "SELECT * FROM assets WHERE user_id = ? AND seq > ? ORDER BY seq ASC",
+        (user["id"], after),
     ).fetchall()
-    assets = [db.row_to_asset_meta(r) for r in asset_rows]
+    assets = []
+    for r in asset_rows:
+        max_seq = max(max_seq, int(r["seq"]))
+        assets.append(db.row_to_asset_meta(r))
 
     assets_map = _note_assets(user["id"], [n["id"] for n in notes])
     for n in notes:
@@ -415,6 +435,7 @@ def sync(since: int = 0, user: dict = Depends(current_user)) -> dict:
 
     return {
         "serverTime": db.now_ms(),
+        "cursor": max_seq,
         "notes": notes,
         "deletedIds": deleted_ids,
         "assets": assets,
@@ -471,16 +492,18 @@ def import_all(payload: dict, user: dict = Depends(current_user)) -> dict:
                 continue
             updated_at = int(raw.get("updatedAt") or db.now_ms())
             tags = raw.get("tags") if isinstance(raw.get("tags"), list) else []
+            seq = db.next_seq(user["id"], "notes")
             conn.execute(
                 """
                 INSERT INTO notes(id, user_id, title, type, content, url, folder, tags, starred,
-                                  cover_asset_id, created_at, updated_at, deleted, rev)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                                  cover_asset_id, created_at, updated_at, deleted, rev, seq)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(id) DO UPDATE SET
                     title = excluded.title, type = excluded.type, content = excluded.content,
                     url = excluded.url, folder = excluded.folder, tags = excluded.tags,
                     starred = excluded.starred, cover_asset_id = excluded.cover_asset_id,
-                    updated_at = excluded.updated_at, deleted = excluded.deleted, rev = excluded.rev
+                    updated_at = excluded.updated_at, deleted = excluded.deleted, rev = excluded.rev,
+                    seq = excluded.seq
                 WHERE notes.user_id = excluded.user_id AND excluded.updated_at >= notes.updated_at
                 """,
                 (
@@ -498,6 +521,7 @@ def import_all(payload: dict, user: dict = Depends(current_user)) -> dict:
                     updated_at,
                     1 if raw.get("deleted") else 0,
                     secrets.token_hex(6),
+                    seq,
                 ),
             )
             imported_notes += 1

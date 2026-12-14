@@ -70,7 +70,7 @@ Authorization: Bearer <token>
 ### POST /api/notes
 
 幂等写入（upsert）。**当请求中的 `updatedAt` 小于服务端已有值时不会覆盖**
-（Last-Write-Wins）。
+（Last-Write-Wins）。响应中的 `seq` 是本次写入分配到的同步序号。
 
 ```json
 {
@@ -109,7 +109,7 @@ Authorization: Bearer <token>
 | `name` | 原始文件名 |
 | `assetId` | 客户端生成的 id（可选，不传则服务端生成） |
 
-响应：`{ "id": "...", "url": "/api/assets/xxx", "size": 12345 }`
+响应：`{ "id": "...", "url": "/api/assets/xxx", "size": 12345, "seq": 42 }`
 
 ### GET /api/assets/{id}
 
@@ -123,13 +123,25 @@ Authorization: Bearer <token>
 
 ## 同步
 
-### GET /api/sync?since=<毫秒时间戳>
+### GET /api/sync?cursor=<同步游标>
 
-一次性拉取增量变更：
+一次性拉取增量变更。
+
+> **游标说明**：同步游标是服务端分配的单调递增序号 `seq`（每用户一个计数器，
+> 笔记与附件共用），**不是时间戳**。因为笔记的 `updatedAt` 来自客户端时钟，
+> 与服务端时间不同源，用时间戳做增量条件会导致笔记永远"早于游标"而拉不回来。
+
+| 参数 | 说明 |
+| --- | --- |
+| `cursor` | 上次同步返回的游标，首次同步传 `0`（全量） |
+| `since` | 旧版兼容参数，等价于 `cursor` |
+
+响应：
 
 ```json
 {
   "serverTime": 1700000000000,
+  "cursor": 42,
   "notes": [ /* 变更的笔记 */ ],
   "deletedIds": ["已被删除的笔记 id"],
   "assets": [ /* 附件元信息（不含二进制） */ ]
@@ -138,11 +150,23 @@ Authorization: Bearer <token>
 
 客户端流程：
 
-1. 本地 `updatedAt > lastSyncAt` 的笔记 → `POST /api/notes`
-2. 本地未上传的附件 → `POST /api/assets`
-3. `GET /api/sync?since=lastSyncAt` 拉取服务端变更
-4. 对 `assets` 元信息中本地缺失的 → `GET /api/assets/{id}` 下载二进制
-5. 记录返回的 `serverTime` 作为新的 `lastSyncAt`
+1. 本地有变更的笔记 → `POST /api/notes`（服务端按 `updatedAt` 做 Last-Write-Wins）
+2. 本地未上传的附件 → `POST /api/assets`（带上所属 `noteId`）
+3. 本地删除的笔记 → `DELETE /api/notes/{id}`（墓碑，会下发给其他设备）
+4. `GET /api/sync?cursor=<上次游标>` 拉取服务端变更
+5. 对返回的 `assets`，**以本地是否真的存在该附件为准**决定是否下载
+   （不能只看"已同步"标记，否则本地数据被清空后会永远拉不回来）
+6. 把响应里的 `cursor` 存为新的游标
+
+冲突与边界：
+
+| 场景 | 行为 |
+| --- | --- |
+| 本地与服务端都有该笔记 | 比较 `updatedAt`，新的覆盖旧的 |
+| 本地笔记较新 | 再次 `POST /api/notes` 推送上去 |
+| 服务端笔记较新 | 覆盖本地 |
+| 服务端已删除 | 从 `deletedIds` 得知，本地同步删除 |
+| 本地数据被清空 / 换设备 | 客户端检测到本地为空且游标非零，自动回退为全量拉取 |
 
 ---
 

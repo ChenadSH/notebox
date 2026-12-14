@@ -60,7 +60,8 @@ def init_db() -> None:
                 created_at    INTEGER NOT NULL,
                 updated_at    INTEGER NOT NULL,
                 deleted       INTEGER NOT NULL DEFAULT 0,
-                rev           TEXT NOT NULL DEFAULT ''
+                rev           TEXT NOT NULL DEFAULT '',
+                seq           INTEGER NOT NULL DEFAULT 0
             );
             CREATE INDEX IF NOT EXISTS idx_notes_user ON notes(user_id, updated_at);
             CREATE INDEX IF NOT EXISTS idx_notes_deleted ON notes(user_id, deleted);
@@ -74,7 +75,8 @@ def init_db() -> None:
                 size        INTEGER NOT NULL DEFAULT 0,
                 data        BLOB,
                 created_at  INTEGER NOT NULL,
-                updated_at  INTEGER NOT NULL
+                updated_at  INTEGER NOT NULL,
+                seq         INTEGER NOT NULL DEFAULT 0
             );
             CREATE INDEX IF NOT EXISTS idx_assets_user ON assets(user_id, note_id);
 
@@ -85,6 +87,58 @@ def init_db() -> None:
             """
         )
         conn.commit()
+
+        # 兼容旧库：为已有表补齐 seq 列（必须先于 seq 索引创建）
+        for table, ddl in (
+            ("notes", "seq INTEGER NOT NULL DEFAULT 0"),
+            ("assets", "seq INTEGER NOT NULL DEFAULT 0"),
+        ):
+            cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            if "seq" not in cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
+                conn.commit()
+
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_notes_seq ON notes(user_id, seq)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_assets_seq ON assets(user_id, seq)")
+        conn.commit()
+
+        # 回填：旧数据按更新时间先后分配共享序号，保证也能被增量拉到
+        user_ids = [r["id"] for r in conn.execute("SELECT id FROM users")]
+        for uid in user_ids:
+            for table in ("notes", "assets"):
+                rows = conn.execute(
+                    f"SELECT id FROM {table} WHERE user_id = ? AND seq = 0 "
+                    f"ORDER BY updated_at ASC, created_at ASC",
+                    (uid,),
+                ).fetchall()
+                for row in rows:
+                    seq = next_seq(uid, table)
+                    conn.execute(f"UPDATE {table} SET seq = ? WHERE id = ?", (seq, row["id"]))
+        conn.commit()
+
+
+def next_seq(user_id: str, table: str = "notes") -> int:
+    """为用户分配单调递增的同步序号。
+
+    笔记与附件共用同一个计数器，客户端才能用单一游标增量拉取两者；
+    序号属于服务端时钟域，与客户端的 updatedAt 无关。
+    """
+    conn = get_conn()
+    key = f"seq:{user_id}"
+    with _write_lock:
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        current = int(row["value"]) if row else 0
+        maxrow = conn.execute(
+            f"SELECT COALESCE(MAX(seq), 0) AS m FROM {table} WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        current = max(current, int(maxrow["m"])) + 1
+        conn.execute(
+            "INSERT INTO meta(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, str(current)),
+        )
+        conn.commit()
+    return current
 
 
 def meta_get(key: str, default: str = "") -> str:

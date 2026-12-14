@@ -422,7 +422,7 @@ async function insertImages(files) {
   let cursor = ta.selectionStart;
   for (const file of files) {
     if (!file.type.startsWith('image/')) continue;
-    const asset = await storeAsset({ blob: file, name: file.name || 'image.png' });
+    const asset = await storeAsset({ blob: file, name: file.name || 'image.png', noteId: note.id });
     note.assets = [...(note.assets || []), asset];
     if (!note.coverAssetId) note.coverAssetId = asset.id;
     const snippet = `\n![${asset.name}](asset:${asset.id})\n`;
