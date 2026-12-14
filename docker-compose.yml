@@ -1,0 +1,35 @@
+services:
+  notebox:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    image: notebox-server:latest
+    container_name: notebox-server
+    restart: unless-stopped
+    ports:
+      - "${NOTEBOX_PORT:-8787}:8787"
+    environment:
+      NOTEBOX_DATA_DIR: /app/data
+      NOTEBOX_TOKEN_TTL: "${NOTEBOX_TOKEN_TTL:-2592000}"
+      NOTEBOX_CORS_ORIGINS: "${NOTEBOX_CORS_ORIGINS:-*}"
+      NOTEBOX_SECRET: "${NOTEBOX_SECRET:-}"
+      NOTEBOX_ADMIN_TOKEN: "${NOTEBOX_ADMIN_TOKEN:-}"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=5).status == 200 else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 12s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

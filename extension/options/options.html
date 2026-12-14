@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>NoteBox 设置</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="head">
+        <img src="../icons/icon128.png" alt="" width="48" height="48" />
+        <div>
+          <h1>NoteBox 设置</h1>
+          <p class="sub">记录灵感 · 离线可用 · 自建服务器同步</p>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>自建服务器（可选）</h2>
+        <p class="hint">
+          使用仓库中的 <code>docker-compose.yml</code> 一键部署的服务端，实现多设备同步与在线备份。
+          服务端地址形如 <code>http://192.168.1.10:8787</code>。
+        </p>
+
+        <label class="field">
+          <span>服务器地址</span>
+          <input id="cfg-server" type="text" placeholder="http://127.0.0.1:8787" />
+        </label>
+
+        <div class="row">
+          <label class="field">
+            <span>用户名</span>
+            <input id="cfg-username" type="text" placeholder="admin" autocomplete="username" />
+          </label>
+          <label class="field">
+            <span>密码</span>
+            <input id="cfg-password" type="password" placeholder="首次部署时设置的密码" autocomplete="current-password" />
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-save-server" class="primary">保存设置</button>
+          <button id="btn-login" class="ghost">登录并保存令牌</button>
+          <button id="btn-register" class="ghost">注册新账号</button>
+          <button id="btn-test" class="ghost">测试连接</button>
+        </div>
+
+        <div id="server-status" class="status">尚未配置服务器</div>
+
+        <label class="check">
+          <input id="cfg-autosync" type="checkbox" />
+          <span>登录后自动同步（打开笔记库或弹窗时同步一次）</span>
+        </label>
+
+        <label class="field">
+          <span>令牌（只读，可在服务端重新获取）</span>
+          <input id="cfg-token" type="text" readonly placeholder="登录成功后自动填充" />
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>导入 / 导出</h2>
+        <p class="hint">
+          导出 <code>.nbx</code> 为完整备份（含图片），<code>.zip</code> 为 Markdown + 图片目录，
+          <code>.csv</code> 为表格。导入支持 <code>.nbx</code> / <code>.zip</code> / <code>.md</code> / Chrome 书签 <code>.html</code>。
+        </p>
+        <div class="btn-row">
+          <button id="exp-nbx" class="ghost">导出 .nbx 完整备份</button>
+          <button id="exp-zip" class="ghost">导出 .zip（MD + 图片）</button>
+          <button id="exp-md" class="ghost">导出 Markdown 包</button>
+          <button id="exp-csv" class="ghost">导出 CSV</button>
+          <button id="imp-file" class="ghost primary-ghost">导入文件…</button>
+        </div>
+        <input id="file-import" type="file" accept=".nbx,.json,.zip,.md,.markdown,.txt,.html" multiple hidden />
+      </section>
+
+      <section class="card">
+        <h2>本地数据</h2>
+        <div id="storage-info" class="status">统计中…</div>
+        <div class="btn-row">
+          <button id="btn-reload" class="ghost">重新统计</button>
+          <button id="btn-wipe" class="danger">清空本地所有笔记</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>快捷键</h2>
+        <ul class="keys">
+          <li><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> 保存当前网页</li>
+          <li><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd> 打开笔记库</li>
+          <li><kbd>Ctrl</kbd> + <kbd>K</kbd> 笔记库内快速搜索</li>
+          <li><kbd>Ctrl</kbd> + <kbd>S</kbd> 笔记库内手动保存</li>
+          <li>右键网页 / 图片 / 选中文本 → 保存到 NoteBox</li>
+        </ul>
+      </section>
+
+      <footer class="foot">
+        <span id="version">NoteBox v1.0.0</span>
+        <span class="sep">·</span>
+        <a href="https://github.com" target="_blank" rel="noreferrer" id="repo-link">项目仓库</a>
+      </footer>
+    </div>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+# 默认统一 LF
+* text=auto eol=lf
+
+# Windows 批处理必须 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 脚本保持 LF，保证在 Linux / macOS / Git Bash 下可执行
+*.sh text eol=lf
+scripts/*.sh eol=lf
+
+# 二进制
+*.png binary
+*.jpg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.zip binary
+*.db binary

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>NoteBox 笔记库</title>
+    <link rel="stylesheet" href="notes.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="" width="24" height="24" />
+        <strong>NoteBox</strong>
+        <span class="total" id="total">0</span>
+      </div>
+
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="搜索标题、正文、标签、来源…  (Ctrl+K)" />
+      </div>
+
+      <div class="actions">
+        <button id="btn-new" class="primary">＋ 新建</button>
+        <div class="menu-wrap">
+          <button id="btn-more" class="ghost">更多 ▾</button>
+          <div id="more-menu" class="menu">
+            <button data-act="export-nbx">导出完整备份 (.nbx)</button>
+            <button data-act="export-zip">导出 Markdown + 图片 (.zip)</button>
+            <button data-act="export-md">仅导出 Markdown (.zip)</button>
+            <button data-act="export-csv">导出 CSV 表格</button>
+            <hr />
+            <button data-act="import">导入笔记…</button>
+            <button data-act="server-export">从服务器导出</button>
+          </div>
+        </div>
+        <button id="btn-sync" class="ghost" title="与自建服务器同步">⟳ 同步</button>
+        <button id="btn-settings" class="ghost" title="设置">⚙</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <div class="side-group">
+          <div class="side-title">视图</div>
+          <button class="side-item active" data-view="all"><span>📚 全部笔记</span><em id="c-all">0</em></button>
+          <button class="side-item" data-view="starred"><span>⭐ 收藏</span><em id="c-star">0</em></button>
+          <button class="side-item" data-view="recent"><span>🕒 最近编辑</span><em id="c-recent">0</em></button>
+        </div>
+        <div class="side-group">
+          <div class="side-title">分类</div>
+          <div id="folder-list" class="side-list"></div>
+        </div>
+        <div class="side-group">
+          <div class="side-title">标签</div>
+          <div id="tag-list" class="side-list"></div>
+        </div>
+        <div class="side-foot">
+          <div id="storage-info" class="storage-info">—</div>
+        </div>
+      </aside>
+
+      <section class="list-panel">
+        <div class="list-head">
+          <span id="list-title">全部笔记</span>
+          <select id="sort">
+            <option value="updated">按更新时间</option>
+            <option value="created">按创建时间</option>
+            <option value="title">按标题</option>
+          </select>
+        </div>
+        <div id="note-list" class="note-list"></div>
+        <div id="list-empty" class="empty-state">
+          <div class="big">📝</div>
+          <p>还没有匹配的笔记</p>
+        </div>
+      </section>
+
+      <section class="editor-panel">
+        <div id="editor-empty" class="empty-state">
+          <div class="big">🗂️</div>
+          <p>选择左侧的一条笔记开始编辑</p>
+        </div>
+
+        <div id="editor" class="editor hidden">
+          <div class="ed-head">
+            <input id="ed-title" class="ed-title" placeholder="标题" />
+            <button id="ed-star" class="icon-btn" title="收藏">☆</button>
+            <button id="ed-delete" class="icon-btn danger" title="删除">🗑</button>
+          </div>
+
+          <div class="ed-meta">
+            <input id="ed-folder" class="meta-input" placeholder="分类，如：设计" />
+            <input id="ed-tags" class="meta-input" placeholder="标签，空格分隔" />
+            <span id="ed-time" class="ed-time"></span>
+          </div>
+
+          <div class="ed-toolbar">
+            <button data-md="bold" title="加粗"><b>B</b></button>
+            <button data-md="italic" title="斜体"><i>I</i></button>
+            <button data-md="strike" title="删除线"><s>S</s></button>
+            <button data-md="code" title="行内代码">&lt;/&gt;</button>
+            <button data-md="h" title="标题">H</button>
+            <button data-md="ul" title="列表">•</button>
+            <button data-md="ol" title="有序列表">1.</button>
+            <button data-md="quote" title="引用">❝</button>
+            <button data-md="link" title="链接">🔗</button>
+            <button data-md="image" title="插入图片">🖼</button>
+            <span class="spacer"></span>
+            <button id="ed-mode" class="mode-btn">预览</button>
+          </div>
+
+          <textarea id="ed-content" class="ed-content" spellcheck="false" placeholder="写点什么…"></textarea>
+          <div id="ed-preview" class="ed-preview markdown hidden"></div>
+
+          <div class="ed-assets">
+            <div class="assets-head">
+              <span>附件</span>
+              <button id="ed-add-img" class="ghost small">＋ 添加图片</button>
+            </div>
+            <div id="asset-list" class="asset-list"></div>
+          </div>
+
+          <div class="ed-foot">
+            <span id="save-status" class="save-status">已保存</span>
+            <span class="spacer"></span>
+            <a id="open-origin" class="link" target="_blank" rel="noreferrer" hidden>打开原始链接 ↗</a>
+            <button id="ed-copy" class="ghost small">复制 Markdown</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <input id="file-import" type="file" accept=".nbx,.json,.zip,.md,.markdown,.txt,.html" multiple hidden />
+    <input id="file-image" type="file" accept="image/*" multiple hidden />
+
+    <script type="module" src="notes.js"></script>
+  </body>
+</html>

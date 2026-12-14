@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  validate-extension:
+    name: 扩展静态校验
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 校验 manifest / 资源完整性 / import 路径
+        run: node scripts/validate-extension.mjs
+
+      - name: JS 语法检查
+        run: |
+          set -e
+          for f in $(find extension -name "*.js"); do
+            cp "$f" /tmp/check.mjs
+            node --check /tmp/check.mjs && echo "OK   $f"
+          done
+
+      - name: 打包扩展
+        run: |
+          cd extension
+          zip -r ../notebox-extension.zip . -x "*.DS_Store"
+          cd ..
+          ls -lh notebox-extension.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notebox-extension
+          path: notebox-extension.zip
+
+  build-server:
+    name: 服务端镜像构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: 构建镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          push: false
+          tags: notebox-server:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  python-check:
+    name: 服务端导入检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: pip install -r server/requirements.txt
+
+      - name: 导入应用并检查路由
+        run: |
+          cd server
+          python - <<'PY'
+          from app.main import app
+          routes = sorted({r.path for r in app.routes})
+          print("routes:", len(routes))
+          for r in routes:
+              print(" -", r)
+          assert "/api/health" in routes
+          assert "/api/sync" in routes
+          print("OK")
+          PY

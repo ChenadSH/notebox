@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>NoteBox</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="" width="22" height="22" />
+        <span>NoteBox</span>
+      </div>
+      <div class="head-right">
+        <span id="count" class="count" title="本地笔记总数">0</span>
+        <button id="btn-settings" class="icon-btn" title="设置">⚙</button>
+      </div>
+    </header>
+
+    <section class="capture">
+      <textarea
+        id="quick-text"
+        placeholder="随手记点什么…（可 Ctrl+V 粘贴图片）"
+        rows="3"
+        spellcheck="false"
+      ></textarea>
+      <div class="capture-row">
+        <input id="quick-tags" type="text" placeholder="标签，空格分隔" spellcheck="false" />
+        <button id="btn-save-text" class="primary">保存</button>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button id="btn-save-page" class="action">
+        <span class="ico">🌐</span><span>存网页</span>
+      </button>
+      <button id="btn-shot" class="action">
+        <span class="ico">📷</span><span>截图</span>
+      </button>
+      <button id="btn-paste-img" class="action">
+        <span class="ico">🖼️</span><span>贴图</span>
+      </button>
+      <button id="btn-open" class="action">
+        <span class="ico">📚</span><span>笔记库</span>
+      </button>
+    </section>
+
+    <section class="sync-row">
+      <span id="sync-text" class="sync-text">未连接服务器</span>
+      <button id="btn-sync" class="ghost">同步</button>
+    </section>
+
+    <section class="recent">
+      <div class="recent-head">最近笔记</div>
+      <ul id="recent-list"></ul>
+      <div id="recent-empty" class="empty">还没有笔记，先记一条吧 ✍️</div>
+    </section>
+
+    <footer class="foot">
+      <button id="btn-export" class="link">导出备份</button>
+      <span class="sep">·</span>
+      <button id="btn-import" class="link">导入</button>
+      <span class="sep">·</span>
+      <button id="btn-help" class="link">快捷键</button>
+      <input id="file-import" type="file" accept=".nbx,.json,.zip,.md,.txt,.html" hidden />
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

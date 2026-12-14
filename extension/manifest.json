@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "NoteBox · 灵感笔记盒",
+  "version": "1.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjbBcaWCfXQPvV4m2vPUwJd9FiyFdX8k0el21eS9ki/ME6FaMlYYdJ7EPn1zL6LQVRYJCewypFTivKrvAxR4E8lfp35vFFh6qjZI56wFbAcrElVy9aMOJg+TnlOlfVdBzILcdAqYKxPg4zog/aakkScJbKTjdN3lKWX0dYVpTRRz3alBT8rOa2Ja9D4AdMPGcOuhWuZQGg9OMrM5xmEwnmdpoNS4lOBmBpKjnRHN6FnIFn2uZTX3dzyW4WEoY2KdkPXdp1sIgxYW65P+P/GQAohBybcwnwwVC5VSLt9srbHZGVKRnuryZNdybUe4jfut927MEX3Pwv81ep9yt9VhvJwIDAQAB",
+  "description": "记录网页、图片与文字灵感，支持 Markdown、标签、收藏、离线保存、批量导入导出与自建服务器同步。",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "NoteBox 灵感笔记盒",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "options/options.html",
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "downloads",
+    "notifications"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "commands": {
+    "save-page": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "把当前网页保存为笔记"
+    },
+    "open-notes": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+N",
+        "mac": "Command+Shift+N"
+      },
+      "description": "打开笔记库"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

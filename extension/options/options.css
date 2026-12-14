@@ -1,0 +1,248 @@
+:root {
+  --bg: #f7f8fa;
+  --panel: #ffffff;
+  --fg: #1f2328;
+  --muted: #6b7280;
+  --line: #e6e8eb;
+  --accent: #3b6ef6;
+  --accent-soft: #eef3ff;
+  --hover: #f2f4f7;
+  --danger: #e5484d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131518;
+    --panel: #1b1d21;
+    --fg: #e6e8eb;
+    --muted: #9aa1ab;
+    --line: #2a2d33;
+    --accent: #6f9bff;
+    --accent-soft: #212938;
+    --hover: #23262b;
+    --danger: #ff6369;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 30px 16px 60px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.wrap {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.head h1 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.card h2 {
+  margin: 0 0 6px;
+  font-size: 15.5px;
+}
+
+.hint {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+code {
+  background: var(--hover);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+}
+
+.field {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.field > span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+input[type="text"],
+input[type="password"] {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--accent);
+  background: var(--panel);
+}
+
+input[readonly] {
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 9px;
+  font-size: 13px;
+  padding: 8px 14px;
+  transition: filter 0.15s ease;
+}
+
+.primary {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+}
+.primary:hover {
+  filter: brightness(1.08);
+}
+
+.ghost {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--fg);
+}
+.ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.primary-ghost {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.danger {
+  background: transparent;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+.danger:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+.status {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 12px;
+  word-break: break-all;
+}
+.status.ok {
+  color: #17a34a;
+  border-color: rgba(23, 163, 74, 0.35);
+  background: rgba(23, 163, 74, 0.08);
+}
+.status.err {
+  color: var(--danger);
+  border-color: rgba(229, 72, 77, 0.35);
+  background: rgba(229, 72, 77, 0.08);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 12px 0;
+  color: var(--fg);
+}
+
+.keys {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.keys li {
+  margin: 4px 0;
+}
+
+kbd {
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 11.5px;
+  font-family: inherit;
+  color: var(--fg);
+}
+
+.foot {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.foot a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.sep {
+  margin: 0 6px;
+  opacity: 0.5;
+}

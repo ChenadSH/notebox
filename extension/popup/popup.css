@@ -1,0 +1,265 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #6b7280;
+  --line: #e6e8eb;
+  --accent: #3b6ef6;
+  --accent-soft: #eef3ff;
+  --hover: #f5f6f8;
+  --radius: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1d21;
+    --fg: #e6e8eb;
+    --muted: #9aa1ab;
+    --line: #2c2f35;
+    --accent: #6f9bff;
+    --accent-soft: #232a38;
+    --hover: #24272c;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 340px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.count {
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--hover);
+  padding: 2px 7px;
+  border-radius: 20px;
+}
+
+.icon-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.icon-btn:hover {
+  background: var(--hover);
+}
+
+.capture {
+  padding: 10px 12px 8px;
+}
+
+.capture textarea,
+.capture input {
+  width: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+}
+
+.capture textarea:focus,
+.capture input:focus {
+  border-color: var(--accent);
+}
+
+.capture-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.capture-row input {
+  flex: 1;
+}
+
+.primary {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.primary:hover {
+  filter: brightness(1.08);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 2px 12px 10px;
+}
+
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 2px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: var(--radius);
+  font-size: 11.5px;
+}
+.action:hover {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+.action .ico {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: var(--accent-soft);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.sync-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 7px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.recent {
+  padding: 8px 6px 4px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.recent-head {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 2px 6px 6px;
+  letter-spacing: 0.4px;
+}
+
+.recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.recent li {
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.recent li:hover {
+  background: var(--hover);
+}
+
+.recent .r-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent .r-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.empty {
+  padding: 16px 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.foot {
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.link {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 11.5px;
+  padding: 0;
+}
+.link:hover {
+  color: var(--accent);
+}
+
+.sep {
+  opacity: 0.5;
+}
