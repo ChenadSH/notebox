@@ -6,6 +6,10 @@
 
 ![Chrome](https://img.shields.io/badge/Chrome-MV3-4285F4) ![Docker](https://img.shields.io/badge/Docker-ready-2496ED) ![License](https://img.shields.io/badge/license-MIT-green)
 
+| 笔记库 | 快速记录弹窗 | 设置 |
+| :---: | :---: | :---: |
+| ![笔记库](docs/screenshots/notes-library.png) | ![弹窗](docs/screenshots/popup.png) | ![设置](docs/screenshots/options.png) |
+
 ---
 
 ## 目录结构
