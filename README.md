@@ -10,6 +10,8 @@
 | :---: | :---: | :---: |
 | ![笔记库](docs/screenshots/notes-library.png) | ![弹窗](docs/screenshots/popup.png) | ![设置](docs/screenshots/options.png) |
 
+> 上图为扩展与 Docker 服务端完成同步后的真实界面（笔记与标签均来自服务端）。
+
 ---
 
 ## 目录结构
