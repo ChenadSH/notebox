@@ -171,7 +171,101 @@ docker compose up -d --build
 
 ---
 
-## 七、多用户
+## 七、账号与密码配置（环境变量）
+
+服务端有两种方式开通账号：**环境变量自动开户**（推荐，适合容器化部署）
+和**扩展里自助注册**（适合临时或多人场景）。两者可以共存。
+
+### 7.1 环境变量自动开户
+
+在 `.env` 里填两个变量，容器每次启动都会保证这个账号存在：
+
+```bash
+# .env
+NOTEBOX_ADMIN_USER=myadmin
+NOTEBOX_ADMIN_PASSWORD=MyStrongPass123!
+```
+
+规则与行为：
+
+| 情况 | 服务端行为 |
+| --- | --- |
+| 两个变量都填，账号不存在 | **自动创建**该账号，并标记为管理员 |
+| 两个变量都填，账号已存在 | **重置密码**为环境变量里的值（并保持管理员标记） |
+| 只填其中一个 | 忽略，并在启动日志里提示「需要同时配置」 |
+| 两个都不填 | 不自动开户，走扩展里的注册入口 |
+| 用户名 < 3 字符 / 密码 < 6 位 | 忽略该配置并打印警告，服务照常启动 |
+
+**「改 .env 重启 = 重置密码」** 是这个功能最实用的地方 —— 忘记密码时不用进数据库：
+
+```bash
+# 1. 改 .env 里的 NOTEBOX_ADMIN_PASSWORD
+# 2. 生效
+docker compose up -d
+```
+
+启动日志会明确告诉你发生了什么：
+
+```
+[notebox] 环境变量管理员账号「myadmin」账号已创建（管理员）
+[notebox] 环境变量管理员账号「myadmin」密码已重置（管理员）
+```
+
+### 7.2 一键安装时直接指定
+
+```bash
+bash scripts/install.sh --admin-user myadmin --admin-password 'MyStrongPass123!'
+# Windows
+scripts\install.bat --admin-user myadmin --admin-password MyStrongPass123!
+```
+
+只给 `--admin-user` 不给密码时，安装脚本会**生成一个随机密码**并在安装结束时打印一次
+（只显示这一次，请立刻保存）。参数也会写进 `.env`，之后随时可改。
+
+### 7.3 三种变量的区别
+
+| 变量 | 作用 | 谁来填 | 泄露后果 |
+| --- | --- | --- | --- |
+| `NOTEBOX_ADMIN_USER` | 管理员账号名 | 部署者 | 低 |
+| `NOTEBOX_ADMIN_PASSWORD` | 管理员密码 | 部署者 | **高**，等于管理员权限 |
+| `NOTEBOX_ADMIN_TOKEN` | 管理接口令牌（`X-Admin-Token` 头） | 部署者 | **高**，可注册任意账号、删数据 |
+
+`NOTEBOX_ADMIN_PASSWORD` 决定「谁能登录」，`NOTEBOX_ADMIN_TOKEN` 决定「谁能注册新账号 / 调管理接口」。
+两者独立：前者只影响这一个账号，后者是一把万能钥匙。
+
+### 7.4 密码建议
+
+- 最低 6 位，**强烈建议 12 位以上**，并且不要与其他服务复用
+- 服务端用 PBKDF2-HMAC-SHA256（20 万轮）加盐存储，数据库里没有明文
+- 令牌有效期由 `NOTEBOX_TOKEN_TTL` 控制（默认 30 天），过期后重新登录即可
+- `.env` 已被 `.gitignore` 排除，**不要提交到 Git**
+
+### 7.5 其他用户怎么开通
+
+管理员在扩展设置页登录后，可以直接让对方在扩展里「注册新账号」——但这需要把
+`NOTEBOX_ADMIN_TOKEN` 告诉对方，且需要对方手动带上请求头。批量开通更推荐用命令：
+
+```bash
+curl -X POST http://127.0.0.1:8899/api/auth/register \
+  -H "Content-Type: application/json" \
+  -H "X-Admin-Token: $NOTEBOX_ADMIN_TOKEN" \
+  -d '{"username":"user2","password":"user2pass123"}'
+```
+
+不同用户的数据完全隔离（笔记、附件按 user_id 分区）。
+
+### 7.6 排查
+
+| 现象 | 原因 |
+| --- | --- |
+| 扩展提示「尚未登录服务器」 | 只保存了地址，没点「登录并保存令牌」 |
+| 登录提示「用户名或密码错误」 | 密码与 `.env` 不一致，或容器没重启加载新 `.env` |
+| 注册提示「账号已存在，请直接登录」 | 已有账号了，走登录而不是注册；或需要管理员令牌 |
+| 服务起不来且日志报 `NameError` | 旧镜像未重建，执行 `docker compose build --no-cache && docker compose up -d` |
+
+---
+
+## 八、多用户
 
 默认第一个注册的账号即管理员。若需多用户：
 
@@ -190,7 +284,7 @@ curl -X POST http://127.0.0.1:8787/api/auth/register \
 
 ---
 
-## 八、监控与日志
+## 九、监控与日志
 
 ```bash
 docker compose ps                    # 状态与健康检查
@@ -204,7 +298,7 @@ compose 已配置日志轮转：单文件 10MB，最多保留 3 个。
 
 ---
 
-## 九、常见问题
+## 十、常见问题
 
 **容器起不来：端口被占用**
 改 `.env` 的 `NOTEBOX_PORT`（如 9090），然后 `docker compose up -d`。
@@ -225,7 +319,7 @@ compose 已配置日志轮转：单文件 10MB，最多保留 3 个。
 
 ---
 
-## 十、卸载
+## 十一、卸载
 
 ```bash
 bash scripts/uninstall.sh            # 停容器，保留数据

@@ -18,7 +18,11 @@ services:
       NOTEBOX_TOKEN_TTL: "${NOTEBOX_TOKEN_TTL:-2592000}"
       NOTEBOX_CORS_ORIGINS: "${NOTEBOX_CORS_ORIGINS:-*}"
       NOTEBOX_SECRET: "${NOTEBOX_SECRET:-}"
+      # 管理员令牌：注册多用户 / 调用管理接口时作为 X-Admin-Token 请求头
       NOTEBOX_ADMIN_TOKEN: "${NOTEBOX_ADMIN_TOKEN:-}"
+      # 环境账号密码：两者同时配置 → 启动时自动开户（已存在则重置密码）
+      NOTEBOX_ADMIN_USER: "${NOTEBOX_ADMIN_USER:-}"
+      NOTEBOX_ADMIN_PASSWORD: "${NOTEBOX_ADMIN_PASSWORD:-}"
     volumes:
       - ./data:/app/data
     healthcheck:

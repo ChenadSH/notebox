@@ -59,6 +59,29 @@ def admin_token() -> str:
     return os.environ.get("NOTEBOX_ADMIN_TOKEN", "").strip()
 
 
+def admin_username() -> str:
+    """环境变量配置的管理员账号名（空表示不启用自动开户）"""
+    return os.environ.get("NOTEBOX_ADMIN_USER", "").strip()
+
+
+def admin_password() -> str:
+    """环境变量配置的管理员密码（空表示不启用自动开户）"""
+    return os.environ.get("NOTEBOX_ADMIN_PASSWORD", "")
+
+
+def validate_credentials(username: str, password: str) -> str:
+    """校验账号密码格式，返回空串表示合法，否则返回错误说明"""
+    if len(username) < 3:
+        return "用户名至少 3 个字符"
+    if len(password) < 6:
+        return "密码至少 6 位"
+    if len(username) > 64:
+        return "用户名过长"
+    if len(password) > 256:
+        return "密码过长"
+    return ""
+
+
 def is_admin_request(header_value: str | None) -> bool:
     token = admin_token()
     if not token or not header_value:

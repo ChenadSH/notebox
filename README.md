@@ -181,9 +181,39 @@ docker compose down
 | `NOTEBOX_TOKEN_TTL` | `2592000` | 令牌有效期（秒），默认 30 天 |
 | `NOTEBOX_CORS_ORIGINS` | `*` | 允许的跨域来源 |
 | `NOTEBOX_SECRET` | 自动生成 | 令牌签名密钥，留空自动写入数据库 |
-| `NOTEBOX_ADMIN_TOKEN` | 空 | 设置后可用 `X-Admin-Token` 请求头注册多用户 / 调用管理接口 |
+| `NOTEBOX_ADMIN_USER` | 空 | **管理员账号名**，与密码同时配置则启动时自动开户 |
+| `NOTEBOX_ADMIN_PASSWORD` | 空 | **管理员密码**，账号已存在则启动时重置密码 |
+| `NOTEBOX_ADMIN_TOKEN` | 空 | 管理令牌，作为 `X-Admin-Token` 请求头注册多用户 / 调管理接口 |
 | `PYTHON_IMAGE` | `python:3.12-slim` | 基础镜像。国内网络建议改镜像源，如 `docker.m.daocloud.io/library/python:3.12-slim` |
 | `PIP_INDEX_URL` | 空 | pip 源。国内可填 `https://pypi.tuna.tsinghua.edu.cn/simple` |
+
+### 账号密码怎么配
+
+**方式一：环境变量自动开户（推荐，容器化部署首选）**
+
+```bash
+# .env
+NOTEBOX_ADMIN_USER=myadmin
+NOTEBOX_ADMIN_PASSWORD=MyStrongPass123!
+```
+
+容器每次启动都会保证这个账号存在——不存在就创建，存在就**把密码重置**为环境变量里的值。
+所以「忘记密码」不用进数据库：改 `.env` → `docker compose up -d` 就好了。
+
+安装时也可以直接指定：
+
+```bash
+bash scripts/install.sh --admin-user myadmin --admin-password 'MyStrongPass123!'
+```
+
+**方式二：在扩展里注册**
+
+设置页点「注册新账号」即可。系统里的**第一个账号自动成为管理员**。
+
+> ⚠️ 注意：服务器地址能连通 ≠ 已登录。健康检查不需要鉴权，所以「测试连接」总是成功；
+> 而同步需要登录后拿到的令牌。只保存地址不登录，同步会提示「尚未登录服务器」。
+
+完整说明见 [docs/DEPLOY.md · 账号与密码配置](docs/DEPLOY.md#七账号与密码配置环境变量)。
 
 ---
 

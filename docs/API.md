@@ -23,15 +23,22 @@ Authorization: Bearer <token>
 { "username": "admin", "password": "your-password" }
 ```
 
+约束：用户名 ≥ 3 字符，密码 ≥ 6 位。
+
 响应：
 
 ```json
 {
   "token": "eyJleHAi...",
   "expiresAt": 1799820555000,
-  "username": "admin"
+  "username": "admin",
+  "isAdmin": true
 }
 ```
+
+> **也可以完全不用这个接口**：在 `.env` 里配置 `NOTEBOX_ADMIN_USER` +
+> `NOTEBOX_ADMIN_PASSWORD`，容器启动时自动开户（账号已存在则重置密码）。
+> 详见 [DEPLOY.md · 账号与密码配置](DEPLOY.md#七账号与密码配置环境变量)。
 
 ### POST /api/auth/login
 
@@ -204,6 +211,9 @@ Authorization: Bearer <token>
 { "status": "ok", "name": "NoteBox Server", "version": "1.0.0", "users": 1, "notes": 42, "serverTime": 1700000000000 }
 ```
 
+> 健康检查**不需要鉴权**，所以它只能证明「服务器活着」，不能证明「已登录」。
+> 扩展的同步接口需要 `Authorization: Bearer <token>`。
+
 ### GET /
 
 返回一个服务状态页，便于用浏览器确认部署是否成功。
@@ -211,6 +221,23 @@ Authorization: Bearer <token>
 ### DELETE /api/admin/notes
 
 清空当前用户的全部笔记与附件，需 `X-Admin-Token` 请求头。
+
+---
+
+## 环境变量一览
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `NOTEBOX_ADMIN_USER` | 空 | 管理员账号名。与密码同时配置时，启动时自动开户 |
+| `NOTEBOX_ADMIN_PASSWORD` | 空 | 管理员密码。账号已存在则启动时重置密码 |
+| `NOTEBOX_ADMIN_TOKEN` | 空 | 管理令牌，作为 `X-Admin-Token` 请求头使用 |
+| `NOTEBOX_TOKEN_TTL` | `2592000` | 令牌有效期（秒），默认 30 天 |
+| `NOTEBOX_SECRET` | 自动生成 | 令牌签名密钥，留空则写入数据库 |
+| `NOTEBOX_CORS_ORIGINS` | `*` | 允许的跨域来源 |
+| `NOTEBOX_DATA_DIR` | `/app/data` | SQLite 数据目录 |
+| `NOTEBOX_PORT` | `8787` | 宿主机映射端口（仅 compose 使用） |
+
+完整说明见 [DEPLOY.md · 账号与密码配置](DEPLOY.md#七账号与密码配置环境变量)。
 
 ---
 

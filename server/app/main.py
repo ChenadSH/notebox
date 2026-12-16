@@ -17,10 +17,13 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import db
 from .auth import (
+    admin_password,
     admin_token,
+    admin_username,
     hash_password,
     is_admin_request,
     make_token,
+    validate_credentials,
     verify_password,
     verify_token,
 )
@@ -37,18 +40,53 @@ CORS_ORIGINS = [
 SECRET = ""
 
 
+def provision_env_account() -> None:
+    """按环境变量开通 / 重置管理员账号。
+
+    NOTEBOX_ADMIN_USER + NOTEBOX_ADMIN_PASSWORD 构成一对：
+    - 两者都填 → 启动时确保该账号存在；已存在则把密码重置为环境变量里的值
+      （改 .env 再重启 = 一条命令重置密码，不用进数据库）
+    - 只填一个 → 忽略并提示，避免留下半配置状态
+    """
+    username = admin_username()
+    password = admin_password()
+    if not username and not password:
+        return
+    if not username or not password:
+        print(
+            "[notebox] 提示：NOTEBOX_ADMIN_USER 与 NOTEBOX_ADMIN_PASSWORD 需要同时配置，已忽略",
+            flush=True,
+        )
+        return
+
+    problem = validate_credentials(username, password)
+    if problem:
+        print(f"[notebox] 警告：环境变量账号配置无效（{problem}），已忽略", flush=True)
+        return
+
+    existed = db.get_user(username) is not None
+    salt, pwd_hash = hash_password(password)
+    db.upsert_user(username, salt, pwd_hash, is_admin=1)
+    action = "密码已重置" if existed else "账号已创建"
+    print(f"[notebox] 环境变量管理员账号「{username}」{action}（管理员）", flush=True)
+    if len(password) < 10:
+        print("[notebox] 提示：管理员密码短于 10 位，建议加强", flush=True)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global SECRET
     db.init_db()
     SECRET = os.environ.get("NOTEBOX_SECRET") or db.get_or_create_secret()
+    provision_env_account()
     users = db.get_conn().execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
     print(f"[notebox] 数据目录: {DATA_DIR}")
     print(f"[notebox] 已注册用户: {users}")
     if users == 0:
         print("[notebox] 尚无账号：可在扩展「设置 → 注册新账号」创建首个账号，或调用 POST /api/auth/register")
+        print("[notebox] 也可在 .env 里配置 NOTEBOX_ADMIN_USER / NOTEBOX_ADMIN_PASSWORD 由服务端自动开户")
     if admin_token():
-        print("[notebox] 已启用管理员令牌（X-Admin-Token）")
+        print("[notebox] 已启用管理员令牌（X-Admin-Token），可用于注册多用户与调用管理接口")
     yield
 
 
@@ -131,10 +169,9 @@ code{{background:#eef3ff;color:#3b6ef6;padding:2px 7px;border-radius:5px;font-si
 def register(payload: dict, x_admin_token: str = Header(default="")) -> dict:
     username = str(payload.get("username", "")).strip()
     password = str(payload.get("password", ""))
-    if len(username) < 3:
-        raise HTTPException(status_code=400, detail="用户名至少 3 个字符")
-    if len(password) < 6:
-        raise HTTPException(status_code=400, detail="密码至少 6 位")
+    problem = validate_credentials(username, password)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
 
     conn = db.get_conn()
     count = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
@@ -155,7 +192,7 @@ def register(payload: dict, x_admin_token: str = Header(default="")) -> dict:
             raise HTTPException(status_code=409, detail="用户名已存在") from exc
 
     token, expires_at = make_token(user_id, SECRET, TOKEN_TTL)
-    return {"token": token, "expiresAt": expires_at * 1000, "username": username}
+    return {"token": token, "expiresAt": expires_at * 1000, "username": username, "isAdmin": bool(is_admin)}
 
 
 @app.post("/api/auth/login")

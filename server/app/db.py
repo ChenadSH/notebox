@@ -1,6 +1,7 @@
 """SQLite 存储层"""
 
 import os
+import secrets
 import sqlite3
 import threading
 import time
@@ -144,6 +145,38 @@ def next_seq(user_id: str, table: str = "notes") -> int:
 def meta_get(key: str, default: str = "") -> str:
     row = get_conn().execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
     return row["value"] if row else default
+
+
+def upsert_user(username: str, salt: str, pwd_hash: str, is_admin: int = 1) -> str:
+    """创建或更新账号。
+
+    - 账号不存在 → 创建
+    - 账号已存在 → 更新密码与管理员标记
+
+    这样环境变量里的账号密码始终是「唯一真相」：
+    改 .env 里的密码再重启容器，就能重置密码，无需手动进数据库。
+    """
+    conn = get_conn()
+    with _write_lock:
+        row = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+        if row:
+            conn.execute(
+                "UPDATE users SET salt = ?, pwd_hash = ?, is_admin = ? WHERE id = ?",
+                (salt, pwd_hash, is_admin, row["id"]),
+            )
+            conn.commit()
+            return row["id"]
+        user_id = secrets.token_hex(12)
+        conn.execute(
+            "INSERT INTO users(id, username, salt, pwd_hash, is_admin, created_at) VALUES(?,?,?,?,?,?)",
+            (user_id, username, salt, pwd_hash, is_admin, now_ms()),
+        )
+        conn.commit()
+        return user_id
+
+
+def get_user(username: str) -> sqlite3.Row | None:
+    return get_conn().execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
 
 
 def meta_set(key: str, value: str) -> None:

@@ -17,13 +17,17 @@ fail()  { printf "${RED}[notebox] 失败：%s${NC}\n" "$*" >&2; exit 1; }
 REPO_URL=""
 PORT=""
 INSTALL_DIR=""
+ADMIN_USER=""
+ADMIN_PASS=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo) REPO_URL="$2"; shift 2 ;;
     --port) PORT="$2"; shift 2 ;;
     --dir)  INSTALL_DIR="$2"; shift 2 ;;
+    --admin-user) ADMIN_USER="$2"; shift 2 ;;
+    --admin-password) ADMIN_PASS="$2"; shift 2 ;;
     -h|--help)
-      sed -n '2,9p' "$0"; exit 0 ;;
+      sed -n '2,11p' "$0"; exit 0 ;;
     *) fail "未知参数：$1" ;;
   esac
 done
@@ -71,6 +75,11 @@ else
   info "生成 .env 配置…"
   SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
   ADMIN=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  # 指定了账号但没给密码 → 生成一个随机密码（安装完会打印，只显示一次）
+  if [[ -n "$ADMIN_USER" && -z "$ADMIN_PASS" ]]; then
+    ADMIN_PASS=$(head -c 9 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    GENERATED_PASS=1
+  fi
   {
     echo "# NoteBox 服务端配置（由 install.sh 生成）"
     echo "# 基础镜像：国内网络建议改成 docker.m.daocloud.io/library/python:3.12-slim"
@@ -83,6 +92,9 @@ else
     echo 'NOTEBOX_CORS_ORIGINS="*"'
     echo "NOTEBOX_SECRET=$SECRET"
     echo "NOTEBOX_ADMIN_TOKEN=$ADMIN"
+    echo "# 账号密码：两者同时配置 → 启动时自动开户/重置密码（留空则用扩展里的注册入口）"
+    echo "NOTEBOX_ADMIN_USER=$ADMIN_USER"
+    echo "NOTEBOX_ADMIN_PASSWORD=$ADMIN_PASS"
   } > "$ENV_FILE"
   chmod 600 "$ENV_FILE" 2>/dev/null || true
   ok ".env 已生成"
@@ -94,6 +106,26 @@ set -a
 source "$ENV_FILE"
 set +a
 SERVER_PORT="${NOTEBOX_PORT:-8787}"
+
+# 命令行传入的账号密码优先（覆盖 .env 里的同名项），支持重复安装时改账号
+if [[ -n "$ADMIN_USER" ]]; then
+  if [[ -z "$ADMIN_PASS" ]]; then
+    ADMIN_PASS=$(head -c 9 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    GENERATED_PASS=1
+  fi
+  if grep -q '^NOTEBOX_ADMIN_USER=' "$ENV_FILE"; then
+    sed -i "s|^NOTEBOX_ADMIN_USER=.*|NOTEBOX_ADMIN_USER=$ADMIN_USER|" "$ENV_FILE"
+  else
+    echo "NOTEBOX_ADMIN_USER=$ADMIN_USER" >> "$ENV_FILE"
+  fi
+  if grep -q '^NOTEBOX_ADMIN_PASSWORD=' "$ENV_FILE"; then
+    sed -i "s|^NOTEBOX_ADMIN_PASSWORD=.*|NOTEBOX_ADMIN_PASSWORD=$ADMIN_PASS|" "$ENV_FILE"
+  else
+    echo "NOTEBOX_ADMIN_PASSWORD=$ADMIN_PASS" >> "$ENV_FILE"
+  fi
+  chmod 600 "$ENV_FILE" 2>/dev/null || true
+  ok "账号密码已写入 .env：$ADMIN_USER"
+fi
 
 mkdir -p "$REPO_ROOT/data"
 
@@ -154,7 +186,8 @@ $(printf "${YELLOW}  接下来：${NC}")
      $REPO_ROOT/extension
   3. 点击扩展图标 → 右上角 ⚙ 设置 → 填入服务器地址：
      http://127.0.0.1:${SERVER_PORT}
-     然后「注册新账号」创建首个账号（用户名/密码自定）
+$( [[ -n "$ADMIN_USER" ]] && echo "     然后点「登录并保存令牌」，账号：$ADMIN_USER" )
+$( [[ -z "$ADMIN_USER" ]] && echo "     然后点「注册新账号」创建首个账号（用户名/密码自定）" )
   4. 回到笔记库点击「⟳ 同步」即可多端同步
 
 $(printf "${BLUE}  常用命令：${NC}")
@@ -163,5 +196,17 @@ $(printf "${BLUE}  常用命令：${NC}")
   更新版本：   bash scripts/update.sh
 
 EOF
+
+if [[ -n "$ADMIN_USER" ]]; then
+  echo
+  printf "${GREEN}  登录账号${NC}\n"
+  printf "    用户名：%s\n" "$ADMIN_USER"
+  printf "    密码：  %s\n" "$ADMIN_PASS"
+  if [[ "${GENERATED_PASS:-0}" == "1" ]]; then
+    printf "${YELLOW}    ⚠ 随机生成，只显示这一次；建议立刻在扩展里改掉，或写进 .env 妥善保存${NC}\n"
+  fi
+  printf "${BLUE}    改密码：扩展设置页登录后 → 账号；或直接改 .env 的 NOTEBOX_ADMIN_PASSWORD 后 ${COMPOSE} up -d${NC}\n"
+  echo
+fi
 
 ok "安装脚本执行完毕。"
