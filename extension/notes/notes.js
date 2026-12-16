@@ -34,10 +34,39 @@ let saveTimer = null;
 async function init() {
   bindUI();
   await reload();
+  await renderConnStatus();
 
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
   if (id && state.notes.some((n) => n.id === id)) openNote(id);
+}
+
+/**
+ * 顶栏连接状态徽标。
+ * 服务器地址能连通 ≠ 已登录：健康检查无需鉴权，同步需要 Bearer 令牌，
+ * 所以这里要区分「未配置 / 未登录 / 已连接」三种状态。
+ */
+async function renderConnStatus() {
+  const el = $('#conn-status');
+  const text = $('#conn-text');
+  if (!el || !text) return;
+  const cfg = await getConfig();
+  el.classList.remove('on', 'warn', 'err');
+
+  if (!cfg.server) {
+    text.textContent = '未配置服务器';
+    el.title = '尚未配置服务器地址，点击打开设置';
+    return;
+  }
+  if (!cfg.token) {
+    text.textContent = '未登录';
+    el.title = `已连接 ${cfg.server}，但尚未登录。点击打开设置，点击「登录并保存令牌」后才能同步`;
+    el.classList.add('warn');
+    return;
+  }
+  text.textContent = '已连接';
+  el.title = `已连接 ${cfg.server}（用户 ${cfg.username || '—'}）${cfg.lastSyncAt ? '，上次同步 ' + new Date(cfg.lastSyncAt).toLocaleString() : ''}`;
+  el.classList.add('on');
 }
 
 async function reload(keepSelection = true) {
@@ -581,12 +610,24 @@ function bindUI() {
       );
       await reload();
     } catch (err) {
-      toast('同步失败：' + err.message, 'error');
+      const msg = String(err.message || err);
+      toast('同步失败：' + msg, 'error', 6000);
+      // 未登录 / 令牌失效 → 顶栏徽标立即变红，并引导去登录
+      if (/登录|令牌|401|403/.test(msg)) {
+        await renderConnStatus();
+        const el = $('#conn-status');
+        el?.classList.add('err');
+        setTimeout(() => el?.classList.remove('err'), 6000);
+      }
     } finally {
       btn.disabled = false;
       btn.textContent = '⟳ 同步';
+      await renderConnStatus();
     }
   });
+
+  // 点击连接状态徽标 → 打开设置页登录
+  $('#conn-status')?.addEventListener('click', () => chrome.runtime.openOptionsPage());
 
   $('#btn-settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
 

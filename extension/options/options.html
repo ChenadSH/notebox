@@ -53,9 +53,17 @@
         </label>
 
         <label class="field">
-          <span>令牌（只读，可在服务端重新获取）</span>
+          <span>
+            令牌（只读，可在服务端重新获取）
+            <em id="login-state" class="state-badge">未登录</em>
+          </span>
           <input id="cfg-token" type="text" readonly placeholder="登录成功后自动填充" />
         </label>
+
+        <p class="hint tip">
+          💡 <b>地址能连上 ≠ 已登录。</b>服务器的健康检查不需要鉴权，所以「测试连接」总是成功；
+          而同步需要登录后拿到的令牌。若同步提示未登录，请回到本页点击「登录并保存令牌」。
+        </p>
       </section>
 
       <section class="card">

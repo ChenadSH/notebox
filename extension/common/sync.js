@@ -14,6 +14,11 @@ export async function syncNow({ force = false } = {}) {
   if (syncing) return { skipped: true, message: '同步正在进行中' };
   const cfg = await getConfig();
   if (!cfg.server) throw new Error('未配置服务器地址，请先在设置中填写');
+  // 服务器连通 ≠ 已登录：健康检查不需要鉴权，同步需要 Bearer 令牌。
+  // 这里提前拦截，避免用户看到含糊的「登录已失效」。
+  if (!cfg.token) {
+    throw new Error('尚未登录服务器：请在设置中填写账号密码，点击「登录并保存令牌」');
+  }
   syncing = true;
   const started = Date.now();
 

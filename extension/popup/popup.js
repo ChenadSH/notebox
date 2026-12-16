@@ -55,6 +55,11 @@ function renderSync(cfg) {
     el.title = '在设置中填写服务器地址后可开启多设备同步';
     return;
   }
+  if (!cfg.token) {
+    el.textContent = '已连接服务器，但尚未登录';
+    el.title = '地址连通不等于已登录：请在设置中点击「登录并保存令牌」';
+    return;
+  }
   if (cfg.lastSyncError) {
     el.textContent = `同步异常：${cfg.lastSyncError}`;
     el.title = cfg.lastSyncError;

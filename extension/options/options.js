@@ -11,10 +11,28 @@ async function init() {
   $('#cfg-username').value = cfg.username || '';
   $('#cfg-token').value = cfg.token || '';
   $('#cfg-autosync').checked = !!cfg.autoSync;
+  renderLoginState(cfg);
 
   $('#version').textContent = `NoteBox v${chrome.runtime.getManifest().version}`;
   await updateStorage();
   bind();
+}
+
+/** 登录状态徽标：区分「地址已配但未登录」与「已登录」 */
+function renderLoginState(cfg) {
+  const el = $('#login-state');
+  if (!el) return;
+  if (cfg?.token) {
+    el.textContent = '已登录' + (cfg.username ? `（${cfg.username}）` : '');
+    el.classList.add('on');
+    el.title = `令牌有效期至 ${cfg.lastSyncAt ? new Date(cfg.lastSyncAt).toLocaleString() : '—'}`;
+  } else {
+    el.textContent = cfg?.server ? '未登录' : '未配置';
+    el.classList.remove('on');
+    el.title = cfg?.server
+      ? '服务器地址已保存，但尚未登录。同步需要登录后获得的令牌。'
+      : '尚未配置服务器地址';
+  }
 }
 
 function bind() {
@@ -24,6 +42,7 @@ function bind() {
       username: $('#cfg-username').value.trim(),
       autoSync: $('#cfg-autosync').checked,
     });
+    renderLoginState(await getConfig());
     toast('设置已保存', 'success');
     await testConnection();
   });
@@ -40,8 +59,9 @@ function bind() {
     try {
       const res = await login(username, password);
       $('#cfg-token').value = res.token || '';
+      renderLoginState(await getConfig());
       setStatus(`登录成功，令牌有效期至 ${new Date(res.expiresAt).toLocaleString()}`, 'ok');
-      toast('登录成功', 'success');
+      toast('登录成功，现在可以同步了', 'success');
     } catch (err) {
       setStatus('登录失败：' + err.message, 'err');
     }
@@ -62,7 +82,8 @@ function bind() {
         $('#cfg-token').value = res.token;
         await saveConfig({ token: res.token });
       }
-      setStatus('注册成功', 'ok');
+      renderLoginState(await getConfig());
+      setStatus('注册成功，现在可以同步了', 'ok');
       toast('注册成功', 'success');
     } catch (err) {
       setStatus('注册失败：' + err.message, 'err');
@@ -128,7 +149,15 @@ async function testConnection() {
   setStatus('正在连接…', '');
   try {
     const info = await health();
-    setStatus(`连接成功：${info.name || 'NoteBox Server'} v${info.version || '?'}（用户数 ${info.users ?? '?'}）`, 'ok');
+    const cfg = await getConfig();
+    if (cfg.token) {
+      setStatus(`连接成功：${info.name || 'NoteBox Server'} v${info.version || '?'}（用户数 ${info.users ?? '?'}）· 已登录`, 'ok');
+    } else {
+      setStatus(
+        `连接成功：${info.name || 'NoteBox Server'} v${info.version || '?'}（用户数 ${info.users ?? '?'}）—— 但尚未登录，同步还需要令牌`,
+        'ok'
+      );
+    }
   } catch (err) {
     setStatus('连接失败：' + err.message, 'err');
   }

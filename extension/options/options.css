@@ -191,8 +191,7 @@ button {
   border-radius: 9px;
   padding: 8px 12px;
   word-break: break-all;
-}
-.status.ok {
+}.status.ok {
   color: #17a34a;
   border-color: rgba(23, 163, 74, 0.35);
   background: rgba(23, 163, 74, 0.08);
@@ -209,6 +208,35 @@ button {
   gap: 8px;
   font-size: 13px;
   margin: 12px 0;
+  color: var(--fg);
+}
+
+.state-badge {
+  display: inline-block;
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: 20px;
+  margin-left: 6px;
+  background: rgba(217, 119, 6, 0.13);
+  color: #d97706;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+.state-badge.on {
+  background: rgba(23, 163, 74, 0.12);
+  color: #17a34a;
+  border-color: rgba(23, 163, 74, 0.3);
+}
+
+.hint.tip {
+  margin: 4px 0 0;
+  padding: 9px 12px;
+  background: var(--accent-soft);
+  border-radius: 9px;
+  line-height: 1.7;
+}
+.hint.tip b {
   color: var(--fg);
 }
 

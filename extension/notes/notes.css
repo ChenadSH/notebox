@@ -151,6 +151,53 @@ button {
   position: relative;
 }
 
+/* 连接状态徽标：一眼看出「没配 / 没登录 / 已连接」 */
+.conn-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: var(--radius);
+  padding: 7px 11px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.conn-status:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.conn-status .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+.conn-status.on {
+  color: #17a34a;
+  border-color: rgba(23, 163, 74, 0.35);
+}
+.conn-status.on .dot {
+  background: #17a34a;
+}
+.conn-status.warn {
+  color: #d97706;
+  border-color: rgba(217, 119, 6, 0.4);
+  background: rgba(217, 119, 6, 0.07);
+}
+.conn-status.warn .dot {
+  background: #d97706;
+}
+.conn-status.err {
+  color: var(--danger);
+  border-color: rgba(229, 72, 77, 0.35);
+}
+.conn-status.err .dot {
+  background: var(--danger);
+}
+
 .menu {
   position: absolute;
   right: 0;
