@@ -208,11 +208,21 @@ Authorization: Bearer <token>
 ### GET /api/health
 
 ```json
-{ "status": "ok", "name": "NoteBox Server", "version": "1.0.0", "users": 1, "notes": 42, "serverTime": 1700000000000 }
+{ "status": "ok", "name": "NoteBox Server", "version": "1.0.0", "serverTime": 1700000000000 }
 ```
 
 > 健康检查**不需要鉴权**，所以它只能证明「服务器活着」，不能证明「已登录」。
 > 扩展的同步接口需要 `Authorization: Bearer <token>`。
+>
+> 出于信息泄露考虑，这里**不返回**用户数与笔记数，统计请用 `/api/stats`。
+
+### GET /api/stats
+
+统计信息，**需要鉴权**：
+
+```json
+{ "users": 3, "notes": 42, "assets": 7 }
+```
 
 ### GET /
 
@@ -221,6 +231,35 @@ Authorization: Bearer <token>
 ### DELETE /api/admin/notes
 
 清空当前用户的全部笔记与附件，需 `X-Admin-Token` 请求头。
+
+---
+
+## 安全说明
+
+### 接口文档默认关闭
+
+`/api/docs`、`/api/openapi.json`、`/api/redoc` 默认返回 **404** —— 公网部署时它们会把
+全部接口结构公开给扫描器。需要排查问题时在 `.env` 里设 `NOTEBOX_ENABLE_DOCS=1` 并重启。
+
+### 登录限流
+
+同一 IP 在 `NOTEBOX_LOGIN_WINDOW` 秒内登录失败达到 `NOTEBOX_LOGIN_MAX_FAILS` 次后，
+接口返回 `429` 并带 `Retry-After` 头：
+
+```json
+{ "detail": "登录尝试过于频繁，请 297 秒后再试" }
+```
+
+### 可信代理
+
+只有来自 `NOTEBOX_TRUSTED_PROXIES`（默认 `127.0.0.1,::1`）的请求才采信
+`X-Forwarded-For`。直连公网时伪造该头无效，限流与日志不会被绕过。
+
+### 安全响应头
+
+所有响应附带 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、
+`Referrer-Policy: no-referrer`、`Permissions-Policy`；`/api/` 下的响应额外带
+`Cache-Control: no-store`。
 
 ---
 
@@ -236,8 +275,12 @@ Authorization: Bearer <token>
 | `NOTEBOX_CORS_ORIGINS` | `*` | 允许的跨域来源 |
 | `NOTEBOX_DATA_DIR` | `/app/data` | SQLite 数据目录 |
 | `NOTEBOX_PORT` | `8787` | 宿主机映射端口（仅 compose 使用） |
+| `NOTEBOX_ENABLE_DOCS` | `0` | 置 1 开放 `/api/docs` 与 OpenAPI |
+| `NOTEBOX_TRUSTED_PROXIES` | `127.0.0.1,::1` | 可采信 `X-Forwarded-For` 的来源 |
+| `NOTEBOX_LOGIN_MAX_FAILS` | `10` | 窗口期内允许的登录失败次数 |
+| `NOTEBOX_LOGIN_WINDOW` | `300` | 登录失败计数窗口（秒） |
 
-完整说明见 [DEPLOY.md · 账号与密码配置](DEPLOY.md#七账号与密码配置环境变量)。
+完整说明见 [DEPLOY.md · 公网部署安全加固](DEPLOY.md#四公网部署安全加固)。
 
 ---
 

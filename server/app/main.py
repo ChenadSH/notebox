@@ -7,11 +7,12 @@ import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
@@ -36,6 +37,27 @@ TOKEN_TTL = int(os.environ.get("NOTEBOX_TOKEN_TTL", str(60 * 60 * 24 * 30)))
 CORS_ORIGINS = [
     o.strip() for o in os.environ.get("NOTEBOX_CORS_ORIGINS", "*").split(",") if o.strip()
 ]
+
+# 接口文档默认关闭：公网暴露时 /api/docs 会把全部接口结构公开给扫描器。
+# 需要排查问题时在 .env 里设 NOTEBOX_ENABLE_DOCS=1 再重启即可。
+ENABLE_DOCS = os.environ.get("NOTEBOX_ENABLE_DOCS", "").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+
+# 可信反向代理来源：只有来自这些地址的请求才采信 X-Forwarded-For。
+# 默认只信本机（nginx/docker 同机反代），避免任何人伪造 XFF 绕过限流。
+TRUSTED_PROXIES = {
+    ip.strip()
+    for ip in os.environ.get("NOTEBOX_TRUSTED_PROXIES", "127.0.0.1,::1").split(",")
+    if ip.strip()
+}
+
+# 鉴权接口失败次数限制（防暴力破解）
+LOGIN_MAX_FAILS = int(os.environ.get("NOTEBOX_LOGIN_MAX_FAILS", "10"))
+LOGIN_WINDOW = int(os.environ.get("NOTEBOX_LOGIN_WINDOW", "300"))
 
 SECRET = ""
 
@@ -93,8 +115,10 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=APP_NAME,
     version=APP_VERSION,
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    # 默认不暴露接口文档与 OpenAPI 描述文件
+    docs_url="/api/docs" if ENABLE_DOCS else None,
+    redoc_url="/api/redoc" if ENABLE_DOCS else None,
+    openapi_url="/api/openapi.json" if ENABLE_DOCS else None,
     lifespan=lifespan,
 )
 app.add_middleware(
@@ -104,6 +128,76 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ---------------------------------------------------------------- 安全加固
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """加安全响应头，并禁止 API 响应被缓存。"""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    response.headers["X-XSS-Protection"] = "0"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def client_ip(request: Request) -> str:
+    """解析真实客户端 IP。
+
+    只有当直连来源是可信代理时才采信 X-Forwarded-For；
+    否则直接用 TCP 对端地址 —— 否则任何人都能伪造 XFF 绕过限流。
+    """
+    peer = request.client.host if request.client else "unknown"
+    if peer in TRUSTED_PROXIES:
+        xff = request.headers.get("x-forwarded-for", "")
+        if xff:
+            # 取最右侧一项：可信代理会追加自己的对端地址
+            return xff.split(",")[-1].strip() or peer
+    return peer
+
+
+class RateLimiter:
+    """按 key 记录失败次数的滑动窗口限流器。"""
+
+    def __init__(self, limit: int, window: int):
+        self.limit = limit
+        self.window = window
+        self._hits: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def _prune(self, key: str, now: float) -> list[float]:
+        ts = self._hits.setdefault(key, [])
+        cutoff = now - self.window
+        while ts and ts[0] < cutoff:
+            ts.pop(0)
+        return ts
+
+    def blocked(self, key: str) -> int:
+        """返回还需等待的秒数；0 表示未封禁。"""
+        now = time.time()
+        with self._lock:
+            ts = self._prune(key, now)
+            if len(ts) < self.limit:
+                return 0
+            return max(1, int(self.window - (now - ts[0])))
+
+    def fail(self, key: str) -> None:
+        now = time.time()
+        with self._lock:
+            self._prune(key, now).append(now)
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._hits.pop(key, None)
+
+
+auth_limiter = RateLimiter(LOGIN_MAX_FAILS, LOGIN_WINDOW)
 
 
 # ---------------------------------------------------------------- 依赖
@@ -134,31 +228,45 @@ def require_admin(x_admin_token: str = Header(default="")) -> None:
 
 @app.get("/api/health")
 def health() -> dict:
-    users = db.get_conn().execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
-    notes = db.get_conn().execute("SELECT COUNT(*) AS c FROM notes WHERE deleted = 0").fetchone()["c"]
+    """公开的健康检查。
+
+    刻意不返回用户数 / 笔记数 —— 公网部署时这些属于信息泄露，
+    需要统计请用需要鉴权的 /api/stats。
+    """
     return {
         "status": "ok",
         "name": APP_NAME,
         "version": APP_VERSION,
-        "users": users,
-        "notes": notes,
         "serverTime": db.now_ms(),
     }
 
 
+@app.get("/api/stats")
+def stats(user: dict = Depends(current_user)) -> dict:
+    """统计信息，需要登录。"""
+    users = db.get_conn().execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+    notes = db.get_conn().execute("SELECT COUNT(*) AS c FROM notes WHERE deleted = 0").fetchone()["c"]
+    assets = db.get_conn().execute("SELECT COUNT(*) AS c FROM assets").fetchone()["c"]
+    return {"users": users, "notes": notes, "assets": assets}
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
-    info = health()
+    docs_link = (
+        f'<p>接口文档：<code>/api/docs</code></p>' if ENABLE_DOCS else ""
+    )
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>{APP_NAME}</title>
+<meta name="robots" content="noindex,nofollow">
 <style>body{{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f7f8fa;color:#1f2328;
 display:flex;align-items:center;justify-content:center;height:100vh;margin:0}}
 .box{{background:#fff;border:1px solid #e6e8eb;border-radius:14px;padding:32px 40px;max-width:520px}}
 h1{{margin:0 0 6px;font-size:20px}}p{{color:#6b7280;font-size:13.5px;margin:6px 0}}
 code{{background:#eef3ff;color:#3b6ef6;padding:2px 7px;border-radius:5px;font-size:12.5px}}</style></head>
 <body><div class="box"><h1>{APP_NAME} v{APP_VERSION}</h1>
-<p>服务运行正常 ✅ &nbsp;用户 {info['users']} · 笔记 {info['notes']}</p>
-<p>在 Chrome 扩展「设置」中填入本站地址即可同步；接口文档：<code>/api/docs</code></p>
+<p>服务运行正常 ✅</p>
+<p>在 Chrome 扩展「设置」中填入本站地址即可同步。</p>
+{docs_link}
 </div></body></html>"""
 
 
@@ -166,7 +274,7 @@ code{{background:#eef3ff;color:#3b6ef6;padding:2px 7px;border-radius:5px;font-si
 
 
 @app.post("/api/auth/register")
-def register(payload: dict, x_admin_token: str = Header(default="")) -> dict:
+def register(payload: dict, request: Request, x_admin_token: str = Header(default="")) -> dict:
     username = str(payload.get("username", "")).strip()
     password = str(payload.get("password", ""))
     problem = validate_credentials(username, password)
@@ -196,12 +304,27 @@ def register(payload: dict, x_admin_token: str = Header(default="")) -> dict:
 
 
 @app.post("/api/auth/login")
-def login(payload: dict) -> dict:
+def login(payload: dict, request: Request) -> dict:
     username = str(payload.get("username", "")).strip()
     password = str(payload.get("password", ""))
+
+    # 防暴力破解：同一 IP 连续失败达到阈值后暂时锁定
+    ip = client_ip(request)
+    key = f"login:{ip}"
+    wait = auth_limiter.blocked(key)
+    if wait:
+        raise HTTPException(
+            status_code=429,
+            detail=f"登录尝试过于频繁，请 {wait} 秒后再试",
+            headers={"Retry-After": str(wait)},
+        )
+
     row = db.get_conn().execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
     if not row or not verify_password(password, row["salt"], row["pwd_hash"]):
+        auth_limiter.fail(key)
         raise HTTPException(status_code=401, detail="用户名或密码错误")
+
+    auth_limiter.reset(key)
     token, expires_at = make_token(row["id"], SECRET, TOKEN_TTL)
     return {"token": token, "expiresAt": expires_at * 1000, "username": row["username"]}
 

@@ -184,8 +184,25 @@ docker compose down
 | `NOTEBOX_ADMIN_USER` | 空 | **管理员账号名**，与密码同时配置则启动时自动开户 |
 | `NOTEBOX_ADMIN_PASSWORD` | 空 | **管理员密码**，账号已存在则启动时重置密码 |
 | `NOTEBOX_ADMIN_TOKEN` | 空 | 管理令牌，作为 `X-Admin-Token` 请求头注册多用户 / 调管理接口 |
+| `NOTEBOX_ENABLE_DOCS` | `0` | 接口文档 `/api/docs`。**默认关闭**，公网暴露会泄露全部接口结构 |
+| `NOTEBOX_TRUSTED_PROXIES` | `127.0.0.1,::1` | 可采信 `X-Forwarded-For` 的来源，防止伪造 IP 绕过限流 |
+| `NOTEBOX_LOGIN_MAX_FAILS` | `10` | 登录失败次数上限，超过则临时锁定（防暴力破解） |
+| `NOTEBOX_LOGIN_WINDOW` | `300` | 登录失败计数窗口（秒） |
 | `PYTHON_IMAGE` | `python:3.12-slim` | 基础镜像。国内网络建议改镜像源，如 `docker.m.daocloud.io/library/python:3.12-slim` |
 | `PIP_INDEX_URL` | 空 | pip 源。国内可填 `https://pypi.tuna.tsinghua.edu.cn/simple` |
+
+### 公网部署安全
+
+默认就做了这些，不用额外配置：
+
+- 接口文档与 OpenAPI 描述文件**默认 404**
+- 登录失败限流（10 次 / 5 分钟 → 429 + `Retry-After`）
+- 只采信可信代理的 `X-Forwarded-For`，伪造 IP 无效
+- 安全响应头（nosniff / DENY / no-referrer）+ API 响应不缓存
+- 健康检查不泄露用户数与笔记数
+
+**你还需要自己做的**：加 HTTPS、用防火墙限制来源端口、把 `.env` 里的密码改强。
+详见 [docs/DEPLOY.md · 公网部署安全加固](docs/DEPLOY.md#四公网部署安全加固)。
 
 ### 账号密码怎么配
 

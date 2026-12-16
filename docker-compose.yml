@@ -23,6 +23,13 @@ services:
       # 环境账号密码：两者同时配置 → 启动时自动开户（已存在则重置密码）
       NOTEBOX_ADMIN_USER: "${NOTEBOX_ADMIN_USER:-}"
       NOTEBOX_ADMIN_PASSWORD: "${NOTEBOX_ADMIN_PASSWORD:-}"
+      # 接口文档默认关闭；需要排查问题时设为 1 并重启
+      NOTEBOX_ENABLE_DOCS: "${NOTEBOX_ENABLE_DOCS:-0}"
+      # 可信反向代理来源（逗号分隔），只有这些来源的 X-Forwarded-For 才会被采信
+      NOTEBOX_TRUSTED_PROXIES: "${NOTEBOX_TRUSTED_PROXIES:-127.0.0.1,::1}"
+      # 登录失败次数限制（防暴力破解）
+      NOTEBOX_LOGIN_MAX_FAILS: "${NOTEBOX_LOGIN_MAX_FAILS:-10}"
+      NOTEBOX_LOGIN_WINDOW: "${NOTEBOX_LOGIN_WINDOW:-300}"
     volumes:
       - ./data:/app/data
     healthcheck:

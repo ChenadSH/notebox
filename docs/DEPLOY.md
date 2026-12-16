@@ -91,7 +91,99 @@ PIP_DEFAULT_TIMEOUT=120
 
 ---
 
-## 四、局域网 / 公网部署
+## 四、公网部署安全加固
+
+> 公网暴露的同步服务，以下几项**默认已开启**，无需配置。
+
+### 4.1 已经默认关掉的东西
+
+| 项目 | 默认 | 说明 |
+| --- | --- | --- |
+| `/api/docs`（Swagger UI） | **404** | 公网可直接拉到全部接口结构，扫描器的最爱 |
+| `/api/openapi.json` | **404** | 同上，机器可读的接口清单 |
+| `/api/redoc` | **404** | 同上 |
+| `/api/health` 的用户数/笔记数 | **不返回** | 属于信息泄露，统计改到需鉴权的 `/api/stats` |
+| 首页的用户数/笔记数 | **不显示** | 同上 |
+
+需要临时打开接口文档排查问题时：
+
+```bash
+# .env
+NOTEBOX_ENABLE_DOCS=1
+docker compose up -d
+```
+
+排查完记得改回 `0` 再重启。
+
+### 4.2 已经默认做好的防护
+
+| 防护 | 默认值 | 作用 |
+| --- | --- | --- |
+| 登录失败限流 | 10 次 / 300 秒 | 同一 IP 连错 10 次锁定 5 分钟，返回 429 + `Retry-After` |
+| 可信代理白名单 | `127.0.0.1,::1` | **只有**来自可信代理的 `X-Forwarded-For` 才被采信 |
+| 安全响应头 | 固定 | `X-Content-Type-Options`、`X-Frame-Options: DENY`、`Referrer-Policy`、`Permissions-Policy` |
+| API 响应不缓存 | 固定 | `Cache-Control: no-store` |
+| 密码存储 | PBKDF2 20 万轮 | 加盐哈希，数据库无明文 |
+
+> **为什么可信代理白名单这么重要**：
+> 如果服务端直接暴露公网，任何人都能伪造 `X-Forwarded-For` 来伪装来源 IP，
+> 登录限流、审计日志会全部失效。所以本项目**刻意没有**启用 uvicorn 的
+> `--forwarded-allow-ips *`，改为在应用侧按白名单判断。
+
+### 4.3 你还需要自己做的三件事
+
+**① 加 HTTPS**（最重要）
+
+HTTP 下密码是明文传输的，公网必须上 TLS。用 nginx 反代 + Let's Encrypt：
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name note.example.com;
+    ssl_certificate     /etc/letsencrypt/live/note.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/note.example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+反代在**本机**时不用改 `NOTEBOX_TRUSTED_PROXIES`（默认就信 127.0.0.1）。
+反代在**别的机器**上时，把它加进去：
+
+```bash
+NOTEBOX_TRUSTED_PROXIES=127.0.0.1,::1,192.168.1.10
+```
+
+**② 只监听内网或用防火墙限制来源**
+
+```bash
+# ufw 示例：只允许自己的 IP
+ufw allow from 203.0.113.5 to any port 8787
+ufw deny 8787
+```
+
+**③ 关闭端口的公网直连，改用反代**
+
+反代配置好后，把 8787 端口从公网放行规则里去掉，只留 443。
+
+### 4.4 安全检查清单
+
+- [ ] `.env` 里 `NOTEBOX_ENABLE_DOCS=0`
+- [ ] `.env` 里 `NOTEBOX_ADMIN_PASSWORD` 已改成强密码（不是示例值）
+- [ ] 已配置 HTTPS，扩展里填的是 `https://` 地址
+- [ ] 8787 端口不再对公网开放
+- [ ] `NOTEBOX_TRUSTED_PROXIES` 与实际反代位置匹配
+- [ ] `data/` 目录权限为 700，且不在 Git 仓库里
+
+---
+
+## 五、局域网 / 公网部署
 
 ### 4.1 局域网
 
@@ -150,7 +242,7 @@ notes.example.com {
 
 ---
 
-## 五、数据与备份
+## 六、数据与备份
 
 所有服务端数据都在 `./data` 目录：
 
@@ -181,7 +273,7 @@ cp data/backup.db backups/notebox-$(date +%F).db
 
 ---
 
-## 六、升级
+## 七、升级
 
 ```bash
 bash scripts/update.sh      # Linux / macOS / Git Bash
@@ -201,7 +293,7 @@ docker compose up -d --build
 
 ---
 
-## 七、账号与密码配置（环境变量）
+## 八、账号与密码配置（环境变量）
 
 服务端有两种方式开通账号：**环境变量自动开户**（推荐，适合容器化部署）
 和**扩展里自助注册**（适合临时或多人场景）。两者可以共存。
@@ -295,7 +387,7 @@ curl -X POST http://127.0.0.1:8899/api/auth/register \
 
 ---
 
-## 八、多用户
+## 九、多用户
 
 默认第一个注册的账号即管理员。若需多用户：
 
@@ -314,7 +406,7 @@ curl -X POST http://127.0.0.1:8787/api/auth/register \
 
 ---
 
-## 九、监控与日志
+## 十、监控与日志
 
 ```bash
 docker compose ps                    # 状态与健康检查
@@ -328,9 +420,9 @@ compose 已配置日志轮转：单文件 10MB，最多保留 3 个。
 
 ---
 
-## 十、常见问题
+## 十一、常见问题
 
-### 10.1 `sqlite3.OperationalError: unable to open database file`
+### 11.1 `sqlite3.OperationalError: unable to open database file`
 
 **症状**：容器反复重启，日志里是这句 SQLite 报错。
 
@@ -365,11 +457,11 @@ docker volume create notebox_data
 [notebox] 警告：notebox 用户对 /app/data 没有写权限，数据库将无法打开。
 ```
 
-### 10.2 构建时 pip 超时
+### 11.2 构建时 pip 超时
 
 见 [三、国内网络](#三国内网络镜像源加速)。
 
-### 10.3 端口被占用
+### 11.3 端口被占用
 
 ```
 端口 8787 已被容器「xxx」占用。请修改 .env 里的 NOTEBOX_PORT 后重试
@@ -396,7 +488,7 @@ docker volume create notebox_data
 
 ---
 
-## 十一、卸载
+## 十二、卸载
 
 ```bash
 bash scripts/uninstall.sh            # 停容器，保留数据

@@ -52,4 +52,7 @@ EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=12s --retries=3 \
     CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=5).status == 200 else 1)"
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8787", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# 注意：这里刻意不加 --forwarded-allow-ips *
+# 那会让任何人伪造 X-Forwarded-For，限流与审计都会被绕过。
+# 反向代理的可信来源由应用侧的 NOTEBOX_TRUSTED_PROXIES 控制（默认只信本机）。
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8787"]

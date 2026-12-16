@@ -151,10 +151,10 @@ async function testConnection() {
     const info = await health();
     const cfg = await getConfig();
     if (cfg.token) {
-      setStatus(`连接成功：${info.name || 'NoteBox Server'} v${info.version || '?'}（用户数 ${info.users ?? '?'}）· 已登录`, 'ok');
+      setStatus(`连接成功：${info.name || 'NoteBox Server'} v${info.version || '?'} · 已登录`, 'ok');
     } else {
       setStatus(
-        `连接成功：${info.name || 'NoteBox Server'} v${info.version || '?'}（用户数 ${info.users ?? '?'}）—— 但尚未登录，同步还需要令牌`,
+        `连接成功：${info.name || 'NoteBox Server'} v${info.version || '?'} —— 但尚未登录，同步还需要令牌`,
         'ok'
       );
     }
