@@ -56,6 +56,24 @@
       <div id="recent-empty" class="empty">还没有笔记，先记一条吧 ✍️</div>
     </section>
 
+    <!-- 笔记预览：点列表项展开，可直接选中复制 -->
+    <section id="preview" class="preview" hidden>
+      <div class="pv-head">
+        <div class="pv-title" id="pv-title"></div>
+        <button id="pv-close" class="icon-btn" title="关闭（Esc）">✕</button>
+      </div>
+      <div class="pv-meta" id="pv-meta"></div>
+      <div class="pv-body" id="pv-body">
+        <div class="pv-content" id="pv-content" tabindex="0"></div>
+        <div class="pv-hint">内容可直接选中后 Ctrl+C 复制</div>
+      </div>
+      <div class="pv-actions">
+        <button id="pv-copy" class="primary">复制内容</button>
+        <button id="pv-copy-src" class="ghost" title="复制 Markdown 源码">复制源码</button>
+        <button id="pv-open" class="ghost">在笔记库打开</button>
+      </div>
+    </section>
+
     <footer class="foot">
       <button id="btn-export" class="link">导出备份</button>
       <span class="sep">·</span>

@@ -290,6 +290,15 @@ function setDirty(dirty) {
   el.classList.toggle('dirty', dirty);
 }
 
+/** 通知其它页面（弹窗）本地数据已变化，让它们刷新 */
+function notifyChanged() {
+  try {
+    chrome.runtime.sendMessage({ type: 'notebox:changed' });
+  } catch {
+    /* 没有接收方时忽略 */
+  }
+}
+
 const autosave = debounce(async () => {
   await saveCurrent(false);
 }, 700);
@@ -309,6 +318,7 @@ async function saveCurrent(showToast = true) {
   setDirty(false);
   renderSidebar();
   renderList();
+  notifyChanged();
   if (showToast) toast('已保存', 'success');
 }
 
@@ -555,6 +565,7 @@ function bindUI() {
     $('#editor-empty').classList.remove('hidden');
     toast('已删除');
     await reload(false);
+    notifyChanged();
   });
 
   $('#ed-copy').addEventListener('click', async () => {
@@ -609,6 +620,7 @@ function bindUI() {
         'success'
       );
       await reload();
+      notifyChanged();
     } catch (err) {
       const msg = String(err.message || err);
       toast('同步失败：' + msg, 'error', 6000);

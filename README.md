@@ -10,6 +10,10 @@
 | :---: | :---: | :---: |
 | ![笔记库](docs/screenshots/notes-library.png) | ![弹窗](docs/screenshots/popup.png) | ![设置](docs/screenshots/options.png) |
 
+| 弹窗同步后列表刷新 | 笔记预览（可直接选中复制） |
+| :---: | :---: |
+| ![弹窗同步](docs/screenshots/popup-sync.png) | ![预览](docs/screenshots/popup-preview.png) |
+
 > 上图为扩展与 Docker 服务端完成同步后的真实界面（笔记与标签均来自服务端）。
 
 ---
@@ -103,6 +107,16 @@ bash scripts/install.sh          # Windows 双击 scripts\install.bat
 | 链接 | 右键链接 →「保存链接为笔记」 |
 
 网页保存会自动提取**标题、作者、发布时间、摘要、封面图与正文**（去广告、去导航、去评论区），正文以 Markdown 保留层级、列表、引用、代码块与表格。
+
+### 弹窗预览与复制
+
+弹窗里点任意一条笔记会**就地打开预览面板**，不用切到笔记库：
+
+- 正文渲染成可读排版，图片附件直接内嵌显示
+- 内容区**可直接鼠标选中 + `Ctrl+C` 复制**（也支持 `Ctrl+V` 粘贴到别处）
+- 「复制内容」按钮 → 复制纯文本；「复制源码」→ 复制 Markdown 原文
+- `Esc` 或点右上角 ✕ 关闭预览；「在笔记库打开」进入完整编辑
+- 点「同步」后列表与计数会**立即刷新**，不用重开弹窗
 
 ### 组织
 

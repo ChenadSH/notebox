@@ -1,14 +1,17 @@
 import { allNotes, countNotes, putNote, getKV } from '../common/db.js';
 import { createNote, excerptOf } from '../common/model.js';
-import { storeAsset } from '../common/assets.js';
+import { storeAsset, assetUrlMap } from '../common/assets.js';
 import { splitTags, toast, relativeTime, hostOf } from '../common/util.js';
 import { exportJSON, importFile } from '../common/io.js';
 import { getConfig } from '../common/api.js';
 import { syncNow } from '../common/sync.js';
+import { renderMarkdown } from '../common/markdown.js';
 
 const $ = (sel) => document.querySelector(sel);
 
 let pendingImage = null; // 等待写入正文的图片资源
+let previewNote = null; // 当前预览的笔记
+let previewPlain = ''; // 预览区的纯文本（供「复制内容」使用）
 
 /* --------------------------- 初始化 --------------------------- */
 
@@ -17,6 +20,13 @@ async function init() {
   await refresh();
   const cfg = await getConfig();
   renderSync(cfg);
+  // 其它页面（笔记库）完成同步后，主动刷新这里的列表与计数
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === 'notebox:changed') {
+      refresh();
+      getConfig().then(renderSync);
+    }
+  });
 }
 
 async function refresh() {
@@ -40,10 +50,9 @@ async function renderRecent() {
       .filter(Boolean)
       .join(' · ');
     li.querySelector('.r-meta').textContent = meta;
-    li.addEventListener('click', () => {
-      chrome.tabs.create({ url: chrome.runtime.getURL(`notes/notes.html?id=${note.id}`) });
-      window.close();
-    });
+    li.title = '点击预览内容';
+    // 点笔记 → 就地预览正文（可直接选中复制），不再直接跳走
+    li.addEventListener('click', () => openPreview(note));
     list.appendChild(li);
   }
 }
@@ -145,7 +154,25 @@ function bindEvents() {
       btn.disabled = false;
       btn.textContent = '同步';
       renderSync(await getConfig());
+      // 同步会改动本地数据（新增/覆盖/删除），必须重新渲染列表与计数，
+      // 否则弹窗里看到的还是同步前的旧数据
+      await refresh();
     }
+  });
+
+  /* ---------- 预览面板 ---------- */
+  $('#pv-close').addEventListener('click', closePreview);
+  $('#pv-copy').addEventListener('click', () => copyText(previewPlain, '内容已复制'));
+  $('#pv-copy-src').addEventListener('click', () =>
+    copyText(previewNote?.content || '', 'Markdown 源码已复制')
+  );
+  $('#pv-open').addEventListener('click', () => {
+    if (!previewNote) return;
+    chrome.tabs.create({ url: chrome.runtime.getURL(`notes/notes.html?id=${previewNote.id}`) });
+    window.close();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#preview').hidden) closePreview();
   });
 
   $('#btn-export').addEventListener('click', async () => {
@@ -179,6 +206,81 @@ function bindEvents() {
   $('#quick-text').addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') saveTextNote();
   });
+}
+
+/* --------------------------- 预览面板 --------------------------- */
+
+/** 打开笔记预览：渲染 Markdown、解析本地图片附件 */
+async function openPreview(note) {
+  previewNote = note;
+  const pv = $('#preview');
+  pv.hidden = false;
+
+  $('#pv-title').textContent = note.title || '无标题';
+
+  const meta = $('#pv-meta');
+  meta.innerHTML = '';
+  const add = (text, cls) => {
+    const s = document.createElement('span');
+    s.textContent = text;
+    if (cls) s.className = cls;
+    meta.appendChild(s);
+  };
+  if (note.folder) add(note.folder);
+  if (note.url) add(hostOf(note.url));
+  add(relativeTime(note.updatedAt));
+  for (const t of note.tags || []) add(`#${t}`, 'tag');
+
+  // 把 asset:ID 解析成本地 objectURL
+  const ids = [...String(note.content || '').matchAll(/asset:([0-9a-zA-Z-]+)/g)].map((m) => m[1]);
+  const urls = await assetUrlMap([...new Set(ids)]);
+
+  const body = $('#pv-content');
+  const raw = String(note.content || '');
+  if (!raw.trim()) {
+    // 只有标题没有正文时给个明确提示，而不是留个白板
+    body.innerHTML = '<div class="pv-empty">这条笔记没有正文内容</div>';
+    previewPlain = note.title || '';
+  } else {
+    body.innerHTML = renderMarkdown(raw, (id) => urls[id] || '');
+    previewPlain = (body.innerText || body.textContent || '').trim();
+  }
+}
+
+/** 关闭预览，回到列表 */
+function closePreview() {
+  $('#preview').hidden = true;
+  previewNote = null;
+  previewPlain = '';
+}
+
+/** 复制文本到剪贴板（优先用 Clipboard API，失败则回退到 execCommand） */
+async function copyText(text, okMsg) {
+  const value = String(text || '');
+  if (!value) {
+    toast('没有可复制的内容', 'error');
+    return;
+  }
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(value);
+    ok = true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand('copy');
+      ta.remove();
+    } catch {
+      ok = false;
+    }
+  }
+  toast(ok ? okMsg : '复制失败，请手动选中内容复制', ok ? 'success' : 'error');
 }
 
 /* --------------------------- 业务动作 --------------------------- */

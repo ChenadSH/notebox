@@ -263,3 +263,191 @@ button {
 .sep {
   opacity: 0.5;
 }
+
+/* --------------------------- 笔记预览 --------------------------- */
+
+.preview {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+  animation: pv-in 0.14s ease-out;
+}
+
+@keyframes pv-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.preview[hidden] {
+  display: none;
+}
+
+.pv-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 10px 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pv-title {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.pv-meta {
+  padding: 5px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pv-meta .tag {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 20px;
+  padding: 1px 7px;
+}
+
+.pv-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+}
+
+/* 预览区必须可选中，才能直接 Ctrl+C 复制 */
+.pv-content {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--fg);
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  outline: none;
+}
+
+.pv-content:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  border-radius: 6px;
+}
+
+.pv-content img {
+  max-width: 100%;
+  border-radius: 8px;
+  display: block;
+  margin: 6px 0;
+}
+
+.pv-content h1,
+.pv-content h2,
+.pv-content h3 {
+  font-size: 13.5px;
+  margin: 10px 0 4px;
+}
+
+.pv-content p {
+  margin: 4px 0;
+}
+
+.pv-content pre {
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+}
+
+.pv-content code {
+  background: var(--hover);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 11.5px;
+}
+
+.pv-content blockquote {
+  margin: 6px 0;
+  padding-left: 9px;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+.pv-content ul,
+.pv-content ol {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.pv-content a {
+  color: var(--accent);
+}
+
+.pv-content hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 10px 0;
+}
+
+.pv-content table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 11.5px;
+}
+
+.pv-content td,
+.pv-content th {
+  border: 1px solid var(--line);
+  padding: 3px 6px;
+}
+
+.pv-hint {
+  margin-top: 10px;
+  font-size: 10.5px;
+  color: var(--muted);
+  text-align: center;
+  opacity: 0.75;
+}
+
+.pv-empty {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 18px 0;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.pv-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.pv-actions .primary {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.pv-actions .ghost {
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
