@@ -330,6 +330,53 @@ compose 已配置日志轮转：单文件 10MB，最多保留 3 个。
 
 ## 十、常见问题
 
+### 10.1 `sqlite3.OperationalError: unable to open database file`
+
+**症状**：容器反复重启，日志里是这句 SQLite 报错。
+
+**原因**：容器内应用以非 root 用户 `notebox`（uid 10001）运行，
+而宿主机 bind mount 进来的 `./data` 目录属主是 root → 写不进去。
+（Windows / macOS 的 Docker Desktop 不强制 Unix 属主，所以**只在 Linux 服务器上出现**。）
+
+**三种解法，任选其一**：
+
+```bash
+# ① 最快：修正宿主机目录属主（需要 root）
+cd /www/wwwroot/notebox
+chown -R 10001:10001 data
+docker compose up -d
+
+# ② 用本项目自带的 entrypoint 自动修正（推荐，v1.0.1 起内置）
+#    容器以 root 启动 → 修正数据目录属主 → 降权到 notebox 运行
+docker compose build --no-cache && docker compose up -d
+
+# ③ 改用 docker volume，彻底绕开宿主机权限问题
+docker volume create notebox_data
+# 然后把 docker-compose.yml 里的
+#   volumes: ["./data:/app/data"]
+# 改成
+#   volumes: ["notebox_data:/app/data"]
+# 备份改用：docker run --rm -v notebox_data:/d -v $(pwd):/backup alpine tar czf /backup/data.tar.gz -C /d .
+```
+
+新版本的日志会明确告诉你发生了什么：
+
+```
+[notebox] 警告：notebox 用户对 /app/data 没有写权限，数据库将无法打开。
+```
+
+### 10.2 构建时 pip 超时
+
+见 [三、国内网络](#三国内网络镜像源加速)。
+
+### 10.3 端口被占用
+
+```
+端口 8787 已被容器「xxx」占用。请修改 .env 里的 NOTEBOX_PORT 后重试
+```
+
+本项目自己的容器占用不会报错（会自动替换）；被别的项目占用才需要改端口。
+
 **容器起不来：端口被占用**
 改 `.env` 的 `NOTEBOX_PORT`（如 9090），然后 `docker compose up -d`。
 

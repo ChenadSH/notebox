@@ -39,7 +39,13 @@ COPY app ./app
 RUN mkdir -p /app/data \
     && useradd -r -u 10001 notebox \
     && chown -R notebox:notebox /app
-USER notebox
+
+# 启动脚本：以 root 启动修正数据目录属主，再降权到 notebox 运行
+# （解决宿主机 bind mount 目录属主为 root 时数据库无法写入的问题）
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+USER root
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 EXPOSE 8787
 

@@ -129,6 +129,12 @@ fi
 
 mkdir -p "$REPO_ROOT/data"
 
+# 数据目录属主预置：容器内以 uid 10001(notebox) 运行，
+# 宿主机目录若是 root 属主会导致「unable to open database file」
+if [ "$(id -u)" = "0" ]; then
+  chown -R 10001:10001 "$REPO_ROOT/data" 2>/dev/null || true
+fi
+
 # ------------------------------------------------------------ 探测 pip 源
 # 国内服务器直连 pypi.org / files.pythonhosted.org 常常超时，
 # 这里实测各源的下载速度，自动挑最快的写进 .env

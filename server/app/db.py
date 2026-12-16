@@ -23,7 +23,16 @@ def get_conn() -> sqlite3.Connection:
     conn = getattr(_local, "conn", None)
     if conn is None:
         ensure_dir()
-        conn = sqlite3.connect(DB_PATH, timeout=30, check_same_thread=False)
+        try:
+            conn = sqlite3.connect(DB_PATH, timeout=30, check_same_thread=False)
+        except sqlite3.OperationalError as exc:
+            # 最常见原因：宿主机 bind mount 的数据目录属主是 root，
+            # 而容器内以非 root 用户运行 → 没有写权限
+            raise sqlite3.OperationalError(
+                f"无法打开数据库 {DB_PATH}：{exc}。"
+                f"请检查数据目录 {DATA_DIR} 是否存在且当前用户可写"
+                f"（容器场景请用 entrypoint 修正属主，或改用 docker volume）"
+            ) from exc
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=NORMAL")
