@@ -71,6 +71,21 @@ if not exist "%REPO_ROOT%\.env" (
   echo [notebox] 已存在 .env，保留原配置
 )
 
+REM ---------- 探测 pip 源（国内服务器直连 pypi.org 常常超时）----------
+findstr /b /c:"PIP_INDEX_URL=" "%REPO_ROOT%\.env" >nul 2>&1
+if "!PIP_INDEX_URL!"=="" (
+  echo [notebox] 探测 pip 源...
+  for /f "usebackq delims=" %%i in (`powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+    "$urls=@('https://pypi.org/simple/fastapi/','https://pypi.tuna.tsinghua.edu.cn/simple/fastapi/','https://mirrors.aliyun.com/pypi/simple/fastapi/'); $best=''; $bt=99; foreach($u in $urls){ $sw=[Diagnostics.Stopwatch]::StartNew(); try{ Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 12 ^| Out-Null; $sw.Stop(); $t=$sw.Elapsed.TotalSeconds; if($t -lt $bt){ $bt=$t; $best=$u } }catch{} }; if($best -ne '' -and $best -notlike '*pypi.org*'){ Write-Output $best }"`) do set "PIP_INDEX_URL=%%i"
+  if not "!PIP_INDEX_URL!"=="" (
+    echo [notebox] 检测到国内镜像更快，已选用：!PIP_INDEX_URL!
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+      "$p='%REPO_ROOT%\.env'; $c=Get-Content $p -Raw -Encoding UTF8; if ($c -match '(?m)^PIP_INDEX_URL=.*$'){ $c = $c -replace '(?m)^PIP_INDEX_URL=.*$','PIP_INDEX_URL=!PIP_INDEX_URL!' } else { $c += \"`nPIP_INDEX_URL=!PIP_INDEX_URL!\" }; [IO.File]::WriteAllText($p,$c,(New-Object Text.UTF8Encoding $false))" >nul
+  ) else (
+    echo [notebox] 官方源可用，使用默认 pypi.org
+  )
+)
+
 REM ---------- 写入账号密码 ----------
 if not "!ADMIN_USER!"=="" (
   if "!ADMIN_PASS!"=="" (

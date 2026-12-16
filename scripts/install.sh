@@ -129,12 +129,77 @@ fi
 
 mkdir -p "$REPO_ROOT/data"
 
-# 端口占用预检（避免 Docker 抛出难懂的 "port is already allocated"）
-if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${SERVER_PORT}\$"; then
-  fail "端口 ${SERVER_PORT} 已被占用。请修改 .env 里的 NOTEBOX_PORT 后重试（例：NOTEBOX_PORT=8899）"
+# ------------------------------------------------------------ 探测 pip 源
+# 国内服务器直连 pypi.org / files.pythonhosted.org 常常超时，
+# 这里实测各源的下载速度，自动挑最快的写进 .env
+# 注意：用「项目页」测速（小文件、快），但写进配置的是「索引地址」
+pick_pip_index() {
+  local off_probe="https://pypi.org/simple/fastapi/" off_index=""
+  local tsu_probe="https://pypi.tuna.tsinghua.edu.cn/simple/fastapi/" tsu_index="https://pypi.tuna.tsinghua.edu.cn/simple"
+  local ali_probe="https://mirrors.aliyun.com/pypi/simple/fastapi/" ali_index="https://mirrors.aliyun.com/pypi/simple"
+  local t_off=99 t_tsu=99 t_ali=99
+
+  if ! command -v curl >/dev/null 2>&1; then
+    echo ""
+    return
+  fi
+
+  probe() {  # $1=url → 打印耗时秒（失败返回 99）
+    local out
+    out=$(curl -sS -o /dev/null -w '%{time_total}' --max-time 12 "$1" 2>/dev/null) || out=""
+    if [[ -z "$out" || "$out" == "0" ]]; then echo "99"; else echo "$out"; fi
+  }
+
+  t_off=$(probe "$off_probe")
+  t_tsu=$(probe "$tsu_probe")
+  t_ali=$(probe "$ali_probe")
+
+  local best="" best_t=99
+  if awk "BEGIN{exit !($t_tsu < $best_t)}" 2>/dev/null; then best="$tsu_index"; best_t="$t_tsu"; fi
+  if awk "BEGIN{exit !($t_ali < $best_t)}" 2>/dev/null; then best="$ali_index"; best_t="$t_ali"; fi
+  # 官方源更快就用官方源（保持海外服务器的速度）
+  if awk "BEGIN{exit !($t_off < $best_t)}" 2>/dev/null; then best="$off_index"; best_t="$t_off"; fi
+
+  echo "$best"
+}
+
+if [[ -z "${PIP_INDEX_URL:-}" ]]; then
+  info "探测 pip 源…"
+  DETECTED_PIP=$(pick_pip_index)
+  if [[ -n "$DETECTED_PIP" ]]; then
+    info "检测到国内镜像更快，已选用：$DETECTED_PIP"
+    # 写回 .env
+    if grep -q '^PIP_INDEX_URL=' "$ENV_FILE"; then
+      sed -i "s|^PIP_INDEX_URL=.*|PIP_INDEX_URL=$DETECTED_PIP|" "$ENV_FILE"
+    else
+      echo "PIP_INDEX_URL=$DETECTED_PIP" >> "$ENV_FILE"
+    fi
+    set -a
+    # shellcheck disable=SC1091
+    source "$ENV_FILE"
+    set +a
+  else
+    info "官方源可用，使用默认 pypi.org"
+  fi
 fi
-if command -v netstat >/dev/null 2>&1 && netstat -ano 2>/dev/null | grep -qE "[:.]${SERVER_PORT} +.*LISTENING"; then
-  fail "端口 ${SERVER_PORT} 已被占用。请修改 .env 里的 NOTEBOX_PORT 后重试（例：NOTEBOX_PORT=8899）"
+
+# 端口占用预检（避免 Docker 抛出难懂的 "port is already allocated"）
+# 本项目自己的容器占着这个端口是正常的（重建时会自动替换）
+PORT_OWNER=$(docker ps --format '{{.Names}}\t{{.Ports}}' 2>/dev/null \
+  | awk -v p=":${SERVER_PORT}->" '$2 ~ p {print $1; exit}')
+if [[ -n "$PORT_OWNER" ]]; then
+  if [[ "$PORT_OWNER" == "notebox-server" ]]; then
+    info "端口 ${SERVER_PORT} 由本项目容器占用，重建时会自动替换"
+  else
+    fail "端口 ${SERVER_PORT} 已被容器「${PORT_OWNER}」占用。请修改 .env 里的 NOTEBOX_PORT 后重试"
+  fi
+else
+  if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${SERVER_PORT}\$"; then
+    fail "端口 ${SERVER_PORT} 已被占用。请修改 .env 里的 NOTEBOX_PORT 后重试（例：NOTEBOX_PORT=8899）"
+  fi
+  if command -v netstat >/dev/null 2>&1 && netstat -ano 2>/dev/null | grep -qE "[:.]${SERVER_PORT} +.*LISTENING"; then
+    fail "端口 ${SERVER_PORT} 已被占用。请修改 .env 里的 NOTEBOX_PORT 后重试（例：NOTEBOX_PORT=8899）"
+  fi
 fi
 
 # ------------------------------------------------------------ 4. 构建并启动

@@ -2,23 +2,37 @@
 ARG PYTHON_IMAGE=python:3.12-slim
 FROM ${PYTHON_IMAGE}
 
-# pip 源可覆盖（例：https://pypi.tuna.tsinghua.edu.cn/simple），留空则用默认源
+# pip 源可覆盖（例：https://pypi.tuna.tsinghua.edu.cn/simple），留空则自动挑选
 ARG PIP_INDEX_URL=""
+# 下载超时与重试：国内网络慢时更容易撑过去
+ARG PIP_DEFAULT_TIMEOUT=60
+ARG PIP_RETRIES=5
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     NOTEBOX_DATA_DIR=/app/data \
-    NOTEBOX_PORT=8787
+    NOTEBOX_PORT=8787 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=${PIP_DEFAULT_TIMEOUT} \
+    PIP_RETRIES=${PIP_RETRIES}
 
 WORKDIR /app
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir --upgrade pip \
-    && if [ -n "$PIP_INDEX_URL" ]; then \
-         pip install --no-cache-dir -i "$PIP_INDEX_URL" -r requirements.txt; \
-       else \
-         pip install --no-cache-dir -r requirements.txt; \
-       fi
+
+# 说明：
+#   1. 不再升级 pip —— 基础镜像自带的 pip 足够，升级会多下载 2MB 且常成为失败点
+#   2. 依次尝试「指定源 → 清华镜像 → 官方源」，任意一个成功即可，避免国内网络直接卡死
+RUN set -eux; \
+    if [ -n "$PIP_INDEX_URL" ]; then \
+      pip install --no-cache-dir -i "$PIP_INDEX_URL" -r requirements.txt \
+      || pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt \
+      || pip install --no-cache-dir -r requirements.txt; \
+    else \
+      pip install --no-cache-dir -r requirements.txt \
+      || pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt \
+      || pip install --no-cache-dir -i https://mirrors.aliyun.com/pypi/simple/ -r requirements.txt; \
+    fi
 
 COPY app ./app
 

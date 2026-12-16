@@ -35,20 +35,35 @@ Windows 用户运行 `scripts\install.bat` 即可。
 
 ## 三、国内网络：镜像源加速
 
-Docker Hub 在国内经常连不上（`EOF` / 超时），pip 也可能很慢。
-在 `.env` 里改两行即可，无需改代码：
+Docker Hub 与 PyPI 在国内经常连不上（`EOF` / 超时 / 龟速），两个都要处理。
+
+### 3.1 pip 源（构建失败最常见的原因）
+
+**安装脚本会自动探测**：跑 `install.sh` 时会实测 pypi.org / 清华 / 阿里的下载耗时，
+自动把最快的一个写进 `.env`，国内机器通常会直接选到清华源。
+
+如果你跳过了安装脚本、或想手动指定，改 `.env`：
+
+```bash
+# .env
+PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+然后重新构建：
+
+```bash
+docker compose build --no-cache && docker compose up -d
+```
+
+> **构建已经失败过一次？** 最快的修法就是加上面这一行再重建。
+> Dockerfile 本身也带兜底：会依次尝试「指定源 → 清华 → 官方 → 阿里」，
+> 任意一个成功即可，不会因为某个源抽风就整个构建失败。
+
+### 3.2 Docker 基础镜像
 
 ```bash
 # .env
 PYTHON_IMAGE=docker.m.daocloud.io/library/python:3.12-slim
-PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
-```
-
-改完重新构建：
-
-```bash
-docker compose build --no-cache
-docker compose up -d
 ```
 
 也可以给 Docker 配全局镜像加速（`Settings → Docker Engine`）：
@@ -57,6 +72,21 @@ docker compose up -d
 {
   "registry-mirrors": ["https://docker.m.daocloud.io"]
 }
+```
+
+### 3.3 慢网也能撑住的参数
+
+Dockerfile 已内置超时与重试，无需额外配置：
+
+| 参数 | 默认 | 作用 |
+| --- | --- | --- |
+| `PIP_DEFAULT_TIMEOUT` | `60` | 单次下载超时（秒） |
+| `PIP_RETRIES` | `5` | 下载失败重试次数 |
+
+网特别慢时可以在 `.env` 里调大：
+
+```bash
+PIP_DEFAULT_TIMEOUT=120
 ```
 
 ---
